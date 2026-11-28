@@ -21,6 +21,7 @@ import Support from "./pages/support";
 import NotificationPage from "./pages/notification";
 import { DistributorDetail } from "./components/molecule/distributorsTable/distributorsDetail";
 import GalleryPage from "./pages/GalleryPage";
+import Categories from "./pages/categories";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 
 function App() {
@@ -28,31 +29,32 @@ function App() {
     <>
       <Router>
         <ErrorBoundary>
-        <Routes>
-          <Route path="/sign-in" element={<UserSignIn />} />
-          <Route path="/sign-up" element={<UserSignUp />} />
-          <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/products" element={<Landing />} />
-            <Route path="/product/:id" element={<ProductDescription />} />
-            <Route path="/customer" element={<Customer />} />
-            <Route path="/order" element={<Order />} />
-            <Route path="/order/:orderID" element={<OrderDetails />} />
-            <Route path="/newsletter" element={<Newsletter />} />
-            <Route path="/marketplace" element={<Marketplace />} />
-            <Route path="/distributors" element={<Distributors />} />
-            <Route path="/driver" element={<Driver />} />
-            <Route path="/notifications" element={<NotificationPage />} />
-            <Route path="/support-message" element={<Support />} />
-            <Route path="/driver/:driverId" element={<DriverDetail />} />
-            <Route
-              path="/distributor/:distributorId"
-              element={<DistributorDetail />}
-            />
-            <Route path="/chat/:distributorId" element={<ChatApp />} />
-            <Route path="/gallery" element={<GalleryPage />} />
-          </Route>
-        </Routes>
+          <Routes>
+            <Route path="/sign-in" element={<UserSignIn />} />
+            <Route path="/sign-up" element={<UserSignUp />} />
+            <Route element={<ProtectedRoute />}>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/products" element={<Landing />} />
+              <Route path="/product/:id" element={<ProductDescription />} />
+              <Route path="/customer" element={<Customer />} />
+              <Route path="/order" element={<Order />} />
+              <Route path="/order/:orderID" element={<OrderDetails />} />
+              <Route path="/newsletter" element={<Newsletter />} />
+              <Route path="/marketplace" element={<Marketplace />} />
+              <Route path="/distributors" element={<Distributors />} />
+              <Route path="/driver" element={<Driver />} />
+              <Route path="/notifications" element={<NotificationPage />} />
+              <Route path="/support-message" element={<Support />} />
+              <Route path="/driver/:driverId" element={<DriverDetail />} />
+              <Route
+                path="/distributor/:distributorId"
+                element={<DistributorDetail />}
+              />
+              <Route path="/categories" element={<Categories />} />
+              <Route path="/chat/:distributorId" element={<ChatApp />} />
+              <Route path="/gallery" element={<GalleryPage />} />
+            </Route>
+          </Routes>
         </ErrorBoundary>
       </Router>
       <ToastContainer

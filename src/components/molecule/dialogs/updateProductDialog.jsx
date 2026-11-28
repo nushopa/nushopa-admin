@@ -8,7 +8,7 @@ import {
 } from "@material-tailwind/react";
 import { useEffect, useState } from "react";
 import {
-  // useSingleProductQuery,
+  useGetAdminCategoriesQuery,
   useUpdateProductMutation,
 } from "../../../services/api";
 import { useAddImageMutation } from "../../../services/cloudinary";
@@ -17,7 +17,8 @@ import { TextEditorReact } from "../../editor";
 import { $generateHtmlFromNodes } from "@lexical/html";
 
 export function UpdateProductForm({ handleOpen, open, productId }) {
-  const [agriculturalData, setAgriculturalData] = useState([]);
+  const { data: categoryData } = useGetAdminCategoriesQuery();
+  const agriculturalData = categoryData?.agriculturalCategories ?? [];
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [selectedSubSubcategory, setSelectedSubSubcategory] = useState("");
@@ -44,21 +45,6 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
       setContent(html);
     });
   };
-
-  let baseUrl = import.meta.env.VITE_BASE_URL;
-
-  useEffect(() => {
-    axios
-      .get(`${baseUrl}category/get`)
-      .then((response) => {
-        if (response.data.agriculturalCategories) {
-          setAgriculturalData(response?.data?.agriculturalCategories);
-        }
-      })
-      .catch((error) => {
-        console.error("Error fetching product", error);
-      });
-  }, [baseUrl]);
 
   useEffect(() => {
     if (productId) {
@@ -162,7 +148,7 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
               return altImageResponse?.data?.secure_url;
             }
             return null;
-          })
+          }),
         );
       }
 
@@ -186,7 +172,11 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
         updateDataInfo.product_image = mainImageUrl;
       }
 
-      if (formData.productQuantity !== "" && formData.productQuantity !== null && formData.productQuantity !== undefined) {
+      if (
+        formData.productQuantity !== "" &&
+        formData.productQuantity !== null &&
+        formData.productQuantity !== undefined
+      ) {
         updateDataInfo.product_total = parseInt(formData.productQuantity, 10);
       }
 
@@ -211,11 +201,21 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
         updateDataInfo.product_des = content;
       }
 
-      if (formData.productAmount !== "" && formData.productAmount !== null && formData.productAmount !== undefined) {
+      if (
+        formData.productAmount !== "" &&
+        formData.productAmount !== null &&
+        formData.productAmount !== undefined
+      ) {
         updateDataInfo.product_price = parseFloat(formData.productAmount);
       }
-      if (formData.productCostPrice !== "" && formData.productCostPrice !== null && formData.productCostPrice !== undefined) {
-        updateDataInfo.product_cost_price = parseFloat(formData.productCostPrice);
+      if (
+        formData.productCostPrice !== "" &&
+        formData.productCostPrice !== null &&
+        formData.productCostPrice !== undefined
+      ) {
+        updateDataInfo.product_cost_price = parseFloat(
+          formData.productCostPrice,
+        );
       }
 
       updateDataInfo.product_rate = 5;
@@ -365,6 +365,7 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
                   {agriculturalData.map((category) => (
                     <option key={category.category} value={category.category}>
                       {category.category}
+                      {category.isActive ? "" : " (hidden)"}
                     </option>
                   ))}
                 </select>
@@ -380,7 +381,9 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
                   <option value="">Select subcategory</option>
                   {selectedCategory &&
                     agriculturalData
-                      .find((category) => category.category === selectedCategory)
+                      .find(
+                        (category) => category.category === selectedCategory,
+                      )
                       ?.subcategories.map((subcategory) => (
                         <option key={subcategory.name} value={subcategory.name}>
                           {subcategory.name}
@@ -399,9 +402,12 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
                   <option value="">Select subsubcategory</option>
                   {selectedSubcategory &&
                     agriculturalData
-                      .find((category) => category.category === selectedCategory)
+                      .find(
+                        (category) => category.category === selectedCategory,
+                      )
                       ?.subcategories.find(
-                        (subcategory) => subcategory.name === selectedSubcategory
+                        (subcategory) =>
+                          subcategory.name === selectedSubcategory,
                       )
                       ?.subsubcategories.map((subsubcategory) => (
                         <option key={subsubcategory} value={subsubcategory}>

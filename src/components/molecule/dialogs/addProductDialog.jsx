@@ -7,9 +7,11 @@ import {
   Input,
 } from "@material-tailwind/react";
 import { useEffect, useMemo, useState } from "react";
-import { useAddProductMutation } from "../../../services/api";
+import {
+  useAddProductMutation,
+  useGetAdminCategoriesQuery,
+} from "../../../services/api";
 import { useAddImageMutation } from "../../../services/cloudinary";
-import axios from "axios";
 import { TextEditorReact } from "../../editor";
 import { $generateHtmlFromNodes } from "@lexical/html";
 
@@ -27,50 +29,44 @@ export function AddProductForm({ handleOpen, open }) {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [selectedSubSubcategory, setSelectedSubSubcategory] = useState("");
-  const [agriculturalData, setAgriculturalData] = useState([]);
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [addImage] = useAddImageMutation();
   const [loading, setLoading] = useState(false);
-  const [categoriesLoading, setCategoriesLoading] = useState(false);
   const [addProduct, { isLoading }] = useAddProductMutation();
   const [content, setContent] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
-  let baseUrl = import.meta.env.VITE_BASE_URL;
-
   // Fetch categories and set initial values
-  useEffect(() => {
-    setCategoriesLoading(true);
-    axios
-      .get(`${baseUrl}category/get`)
-      .then((response) => {
-        if (response.data.agriculturalCategories) {
-          const categories = response.data.agriculturalCategories;
-          setAgriculturalData(categories);
+  // Categories are managed by the admin (Categories page). New products can
+  // only go into categories that are currently visible in the shop.
+  const { data: categoryData, isLoading: categoriesLoading } =
+    useGetAdminCategoriesQuery();
+  const agriculturalData = useMemo(
+    () =>
+      (categoryData?.agriculturalCategories ?? []).filter(
+        (category) => category.isActive,
+      ),
+    [categoryData],
+  );
 
-          // Set initial category if data exists
-          if (categories.length > 0) {
-            setSelectedCategory(categories[0].category); // Default to the first category
-          }
-        }
-      })
-      .catch((error) => {
-        console.error("Error fetching categories:", error);
-      })
-      .finally(() => setCategoriesLoading(false));
-  }, [baseUrl]);
+  // Default to the first category once the list arrives
+  useEffect(() => {
+    if (agriculturalData.length > 0 && !selectedCategory) {
+      setSelectedCategory(agriculturalData[0].category);
+    }
+  }, [agriculturalData, selectedCategory]);
 
   // Memoized subcategories and sub-subcategories based on selection
   const subcategories = useMemo(() => {
     const category = agriculturalData.find(
-      (category) => category.category === selectedCategory
+      (category) => category.category === selectedCategory,
     );
     return category?.subcategories || [];
   }, [selectedCategory, agriculturalData]);
 
   const subsubcategories = useMemo(() => {
     const subcategory = subcategories.find(
-      (sub) => sub.name === selectedSubcategory
+      (sub) => sub.name === selectedSubcategory,
     );
     return subcategory?.subsubcategories || [];
   }, [selectedSubcategory, subcategories]);
@@ -155,7 +151,9 @@ export function AddProductForm({ handleOpen, open }) {
       }
 
       if (sellingPrice <= costPrice) {
-        setErrorMessage("Product amount must be greater than product cost price.");
+        setErrorMessage(
+          "Product amount must be greater than product cost price.",
+        );
         setLoading(false);
         return;
       }
@@ -184,12 +182,10 @@ export function AddProductForm({ handleOpen, open }) {
 
       // Upload any provided alt images, skipping empty slots.
       const altImageUrls = await Promise.all(
-        formData.altImages
-          .filter(Boolean)
-          .map(async (altImage) => {
-            const altImageResponse = await addImage(altImage);
-            return altImageResponse?.data?.secure_url;
-          })
+        formData.altImages.filter(Boolean).map(async (altImage) => {
+          const altImageResponse = await addImage(altImage);
+          return altImageResponse?.data?.secure_url;
+        }),
       );
 
       const postDataInfo = {

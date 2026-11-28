@@ -1,8 +1,6 @@
 import { fetchBaseQuery, createApi } from "@reduxjs/toolkit/query/react";
 import { clearUser } from "../redux/user";
 
-// The access token lives ONLY in the httpOnly cookie set by the backend.
-// `credentials: "include"` makes the browser attach it to every request.
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_BASE_URL,
   credentials: "include",
@@ -101,6 +99,27 @@ export const adminApi = createApi({
       invalidatesTags: ["Product"],
     }),
     getCategory: builder.query({ query: () => "cartegorie/get" }),
+
+    getAdminCategories: builder.query({
+      query: () => "category/admin/all",
+      providesTags: ["Category"],
+    }),
+    addCategory: builder.mutation({
+      query: (data) => ({ url: "category/add", method: "POST", body: data }),
+      invalidatesTags: ["Category"],
+    }),
+    updateCategory: builder.mutation({
+      query: ({ id, ...data }) => ({
+        url: `category/update/${id}`,
+        method: "PUT",
+        body: data,
+      }),
+      invalidatesTags: ["Category", "Product"],
+    }),
+    deleteCategory: builder.mutation({
+      query: (id) => ({ url: `category/delete/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Category"],
+    }),
 
     // ---------- Orders ----------
     getOrders: builder.query({
@@ -411,4 +430,8 @@ export const {
   useUploadAdvertMutation,
   useEditAdvertMutation,
   useDeleteAdvertMutation,
+  useGetAdminCategoriesQuery,
+  useAddCategoryMutation,
+  useUpdateCategoryMutation,
+  useDeleteCategoryMutation,
 } = adminApi;
