@@ -15,7 +15,7 @@ export default function AdvertComponent() {
   const [selected, setSelected] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const [toEdit, setToEdit] = useState(null);
-   const navigate = useNavigate();
+  const navigate = useNavigate();
 
   const { data: adverts = [], refetch, isLoading } = useGetAdvertsQuery();
   const [deleteAdvert] = useDeleteAdvertMutation();
@@ -121,6 +121,11 @@ export default function AdvertComponent() {
                 <p className="text-[11px] text-zinc-400 mt-0.5">
                   {new Date(advert.createdAt).toLocaleDateString()}
                 </p>
+                <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
+                  {advert.type === "promotion"
+                    ? `Promotion${advert.product_id?.product_name ? ` · ${advert.product_id.product_name}` : ""}`
+                    : "Normal advert"}
+                </p>
               </div>
             </div>
           ))}
@@ -129,6 +134,7 @@ export default function AdvertComponent() {
       {/* Modals */}
       {modalOpen && (
         <UploadModal
+          type="normal"
           onClose={() => setModalOpen(false)}
           onUpload={handleUpload}
         />

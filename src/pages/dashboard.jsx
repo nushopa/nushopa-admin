@@ -30,6 +30,7 @@ import { useSelector } from "react-redux";
 import { CardDetails } from "../data/cardDetails";
 import useDeleteHandler from "../lib/hook/useDeleteHandler";
 import NotificationItem from "../components/notification/NotificationItem";
+import { StoreStatusCard } from "../components/molecule/store/StoreStatusCard";
 
 const EMPTY = [];
 
@@ -112,6 +113,7 @@ export default function Dashboard() {
         handleOpen={setFastDeliveryConfigOpen}
       />
       <div className="px-3 pt-6 font-medium my-2">
+        <StoreStatusCard />
         <CardDetails
           totalRevenue={totalRevenue}
           totalCustomer={totalCustomer}

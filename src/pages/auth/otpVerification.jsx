@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useVerifyRegistrationOTPMutation, useResendRegistrationOTPMutation } from "../../services/api";
+import {
+  useVerifyRegistrationOTPMutation,
+  useResendRegistrationOTPMutation,
+} from "../../services/api";
 import { addUser } from "../../redux/user";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
@@ -11,9 +14,11 @@ const OTPVerification = () => {
   const [email, setEmail] = useState("");
   const [timer, setTimer] = useState(600); // 10 minutes in seconds
   const [canResend, setCanResend] = useState(false);
-  
-  const [verifyOTP, { isLoading: isVerifying }] = useVerifyRegistrationOTPMutation();
-  const [resendOTP, { isLoading: isResending }] = useResendRegistrationOTPMutation();
+
+  const [verifyOTP, { isLoading: isVerifying }] =
+    useVerifyRegistrationOTPMutation();
+  const [resendOTP, { isLoading: isResending }] =
+    useResendRegistrationOTPMutation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -45,7 +50,7 @@ const OTPVerification = () => {
   // Handle OTP input change
   const handleOtpChange = (index, value) => {
     if (value.length > 1) return; // Prevent multiple characters
-    
+
     const newOtp = [...otp];
     newOtp[index] = value;
     setOtp(newOtp);
@@ -59,7 +64,7 @@ const OTPVerification = () => {
 
   // Handle backspace
   const handleKeyDown = (index, e) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+    if (e.key === "Backspace" && !otp[index] && index > 0) {
       const prevInput = document.getElementById(`otp-${index - 1}`);
       prevInput?.focus();
     }
@@ -68,9 +73,9 @@ const OTPVerification = () => {
   // Handle paste
   const handlePaste = (e) => {
     e.preventDefault();
-    const pastedData = e.clipboardData.getData('text');
+    const pastedData = e.clipboardData.getData("text");
     if (pastedData.length === 6 && /^\d+$/.test(pastedData)) {
-      const newOtp = pastedData.split('');
+      const newOtp = pastedData.split("");
       setOtp(newOtp);
     }
   };
@@ -79,13 +84,13 @@ const OTPVerification = () => {
   const formatTime = (seconds) => {
     const minutes = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${minutes}:${secs.toString().padStart(2, '0')}`;
+    return `${minutes}:${secs.toString().padStart(2, "0")}`;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    const otpString = otp.join('');
+
+    const otpString = otp.join("");
     if (otpString.length !== 6) {
       toast.error("Please enter all 6 digits");
       return;
@@ -94,15 +99,16 @@ const OTPVerification = () => {
     try {
       const result = await verifyOTP({
         email: email,
-        otp: otpString
+        otp: otpString,
       });
 
       if (result.data) {
         localStorage.removeItem("pendingVerificationEmail");
-        localStorage.setItem("userId", result.data.data._id);
-        dispatch(addUser(result.data.data));
+        const created = result.data.data;
+        if (created?._id) localStorage.setItem("userId", created._id);
+        if (created) dispatch(addUser(created));
         toast.success("Account verified successfully!");
-        navigate("/dashboard");
+        navigate("/", { replace: true });
       } else {
         toast.error(result.error?.data?.message || "Invalid OTP");
       }
@@ -114,13 +120,13 @@ const OTPVerification = () => {
   const handleResendOTP = async () => {
     try {
       const result = await resendOTP({ email });
-      
+
       if (result.data) {
         toast.success("New OTP sent to your email");
         setTimer(600); // Reset timer to 10 minutes
         setCanResend(false);
         setOtp(["", "", "", "", "", ""]); // Clear current OTP
-        
+
         // Restart timer
         const interval = setInterval(() => {
           setTimer((prev) => {
@@ -155,12 +161,13 @@ const OTPVerification = () => {
           <p className="text-gray-600 font-workSans">
             We&#39;ve sent a 6-digit verification code to
           </p>
-          <p className="text-mainGreen font-semibold font-workSans">
-            {email}
-          </p>
+          <p className="text-mainGreen font-semibold font-workSans">{email}</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-white rounded-lg p-6 md:p-8">
+        <form
+          onSubmit={handleSubmit}
+          className="bg-white rounded-lg p-6 md:p-8"
+        >
           {/* OTP Input Fields */}
           <div className="flex justify-center gap-3 mb-6">
             {otp.map((digit, index) => (
@@ -185,7 +192,10 @@ const OTPVerification = () => {
           <div className="text-center mb-6">
             {timer > 0 ? (
               <p className="text-gray-600 font-workSans">
-                Code expires in: <span className="font-semibold text-red-500">{formatTime(timer)}</span>
+                Code expires in:{" "}
+                <span className="font-semibold text-red-500">
+                  {formatTime(timer)}
+                </span>
               </p>
             ) : (
               <p className="text-red-500 font-workSans font-semibold">
@@ -228,8 +238,6 @@ const OTPVerification = () => {
               ← Back to Sign Up
             </button>
           </div>
-
-        
         </form>
       </div>
     </AuthLayout>

@@ -13,8 +13,17 @@ const GalleryPage = () => {
   const [selected, setSelected] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const [toEdit, setToEdit] = useState(null);
+  // "normal" = storefront banners, "promotion" = popup ads that open a product
+  const [tab, setTab] = useState("normal");
 
-  const { data: adverts = [], refetch, isLoading } = useGetAdvertsQuery();
+  const { data: allAdverts = [], refetch, isLoading } = useGetAdvertsQuery();
+  const adverts = allAdverts.filter((a) =>
+    tab === "promotion" ? a.type === "promotion" : a.type !== "promotion",
+  );
+  const counts = {
+    normal: allAdverts.filter((a) => a.type !== "promotion").length,
+    promotion: allAdverts.filter((a) => a.type === "promotion").length,
+  };
   const [deleteAdvert] = useDeleteAdvertMutation();
 
   const handleDelete = async (id) => {
@@ -35,7 +44,9 @@ const GalleryPage = () => {
           <div>
             <h1 className="text-2xl font-semibold text-zinc-800">Adverts</h1>
             <p className="mt-1 text-sm text-zinc-500">
-              Upload and manage advert images shown in the storefront.
+              {tab === "promotion"
+                ? "Promotions pop up when customers visit. They can close them or tap one to open its product."
+                : "Normal adverts are the banner images shown in the storefront carousel."}
             </p>
           </div>
           <button
@@ -44,8 +55,33 @@ const GalleryPage = () => {
             className="inline-flex items-center gap-2 rounded-lg bg-mainGreen px-4 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
           >
             <FiUpload aria-hidden="true" />
-            Upload advert
+            {tab === "promotion" ? "Upload promotion" : "Upload advert"}
           </button>
+        </div>
+
+        <div
+          className="mb-6 flex gap-2 border-b border-zinc-200"
+          role="tablist"
+        >
+          {[
+            ["normal", "Normal adverts"],
+            ["promotion", "Promotion adverts"],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition ${
+                tab === key
+                  ? "border-mainGreen text-mainGreen"
+                  : "border-transparent text-zinc-500 hover:text-zinc-800"
+              }`}
+            >
+              {label} ({counts[key]})
+            </button>
+          ))}
         </div>
 
         {isLoading && (
@@ -54,9 +90,13 @@ const GalleryPage = () => {
 
         {!isLoading && adverts.length === 0 && (
           <div className="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center">
-            <p className="text-zinc-600">No adverts uploaded yet.</p>
+            <p className="text-zinc-600">
+              {tab === "promotion"
+                ? "No promotion adverts yet."
+                : "No normal adverts yet."}
+            </p>
             <p className="mt-1 text-sm text-zinc-400">
-              Use “Upload advert” to add your first image.
+              Use the upload button to add your first one.
             </p>
           </div>
         )}
@@ -118,6 +158,13 @@ const GalleryPage = () => {
                 <p className="mt-0.5 text-[11px] text-zinc-400">
                   {new Date(advert.createdAt).toLocaleDateString()}
                 </p>
+                {advert.type === "promotion" && (
+                  <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+                    {advert.product_id?.product_name
+                      ? `Opens: ${advert.product_id.product_name}`
+                      : "Product missing — edit to choose one"}
+                  </p>
+                )}
               </div>
             </div>
           ))}
@@ -125,6 +172,7 @@ const GalleryPage = () => {
 
         {uploadOpen && (
           <UploadModal
+            type={tab}
             onClose={() => setUploadOpen(false)}
             onUpload={() => {
               setUploadOpen(false);

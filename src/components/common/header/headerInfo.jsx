@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { socket } from "../../../services/socket";
 import {
   addNotification,
+  selectUnreadCount,
   setNotifications,
 } from "../../../redux/notificationSlice";
 import { useEffect } from "react";
@@ -14,29 +15,42 @@ const HeaderInfo = () => {
   const { user } = useSelector((state) => state.user);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const notifications = useSelector((state) => state.notifications);
+  const unreadCount = useSelector(selectUnreadCount);
 
-  // Initial list, sent with the auth cookie by the RTK Query base query.
-  const { data: notificationsData, isError } = useGetNotificationsQuery();
+  // Every page renders its own header, so always re-fetch on mount and only
+  // copy fresh (not cached/stale) data into the store.
+  const {
+    data: notificationsData,
+    isError,
+    isFetching,
+  } = useGetNotificationsQuery(undefined, { refetchOnMountOrArgChange: true });
 
   useEffect(() => {
-    if (notificationsData) dispatch(setNotifications(notificationsData));
-  }, [notificationsData, dispatch]);
+    if (notificationsData && !isFetching) {
+      dispatch(setNotifications(notificationsData));
+    }
+  }, [notificationsData, isFetching, dispatch]);
 
   useEffect(() => {
     if (isError) toast.error("Error fetching notifications");
   }, [isError]);
 
-  // The ONLY place that listens for live notifications.
+  // Live notifications. The server only lets signed-in admins into the admin
+  // rooms, so (re)join whenever the socket connects.
   useEffect(() => {
-    const handleNotification = (newNotification) => {
-      dispatch(addNotification(newNotification));
-      toast.info(newNotification?.title || "New notification");
+    const join = () => socket.emit("join_admin_room");
+    const handleNotification = (n) => {
+      if (!n?._id) return;
+      dispatch(addNotification(n));
+      toast.info(n.title || "New notification");
     };
 
-    socket.on("notification", handleNotification);
+    if (socket.connected) join();
+    socket.on("connect", join);
+    socket.on("admin_notification", handleNotification);
     return () => {
-      socket.off("notification", handleNotification);
+      socket.off("connect", join);
+      socket.off("admin_notification", handleNotification);
     };
   }, [dispatch]);
 
@@ -49,8 +63,15 @@ const HeaderInfo = () => {
         Admin Dashboard
       </div>
       <div className="flex gap-3 md:gap-5 justify-center items-center">
-        <div onClick={() => navigate("/notifications")}>
-          <Badge content={notifications.length}>
+        <div
+          onClick={() => navigate("/notifications")}
+          role="button"
+          aria-label={`Notifications, ${unreadCount} unread`}
+        >
+          <Badge
+            content={unreadCount > 99 ? "99+" : unreadCount}
+            invisible={unreadCount === 0}
+          >
             <IconButton className="bg-mainGreen rounded-full w-[2.5rem] h-[2.5rem] md:w-[3rem] md:h-[3rem] block mx-auto text-center">
               <svg
                 xmlns="http://www.w3.org/2000/svg"

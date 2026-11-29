@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCreateAdminMutation } from "../../services/api";
-import { addUser } from "../../redux/user";
-import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
 import AuthLayout from "../../layouts/authLayout";
 
@@ -16,6 +14,7 @@ const UserSignUp = () => {
     phoneNumber: "",
     password: "",
     confirmPassword: "",
+    adminCode: "",
   });
 
   const [passwordError, setPasswordError] = useState("");
@@ -24,40 +23,38 @@ const UserSignUp = () => {
 
   const [createUser, { isLoading }] = useCreateAdminMutation();
   const navigate = useNavigate();
-  const dispatch = useDispatch();
+
+  const validatePasswords = (password, confirmPassword) => {
+    if (password && password.length < 6) {
+      return "Password must be at least 6 characters";
+    }
+    if (confirmPassword && password !== confirmPassword) {
+      return "Passwords do not match";
+    }
+    return "";
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    const next = { ...formData, [name]: value };
+    setFormData(next);
 
-    if (name === "password") {
-      if (value.length < 6) {
-        setPasswordError("Password must be at least 6 characters");
-      } else {
-        setPasswordError("");
-      }
-    }
-
-    if (name === "confirmPassword") {
-      if (value !== formData.password) {
-        setPasswordError("Passwords do not match");
-      } else {
-        setPasswordError("");
-      }
+    if (name === "password" || name === "confirmPassword") {
+      setPasswordError(validatePasswords(next.password, next.confirmPassword));
     }
   };
 
   const handleSubmit = async (e) => {
-    if (e) {
-      e.preventDefault();
-      console.log("[handleSubmit] Form submission initiated");
-    }
+    if (e) e.preventDefault();
+    if (isLoading) return;
+
+    const email = formData.email.trim().toLowerCase();
 
     if (
-      !formData.firstName ||
-      !formData.lastName ||
-      !formData.email ||
-      !formData.phoneNumber ||
+      !formData.firstName.trim() ||
+      !formData.lastName.trim() ||
+      !email ||
+      !formData.phoneNumber.trim() ||
       !formData.password ||
       !formData.confirmPassword
     ) {
@@ -65,65 +62,43 @@ const UserSignUp = () => {
       return;
     }
 
-    if (passwordError) {
-      toast.error("Please fix the errors before submitting");
+    const validationError = validatePasswords(
+      formData.password,
+      formData.confirmPassword,
+    );
+    if (validationError) {
+      setPasswordError(validationError);
+      toast.error(validationError);
       return;
     }
 
-    if (formData.password !== formData.confirmPassword) {
-      setPasswordError("Passwords do not match");
-      toast.error("Passwords do not match");
-      return;
-    }
-
-    if (isLoading) return;
-
-    const postDataInfo = {
-      first_name: formData.firstName,
-      last_name: formData.lastName,
-      email: formData.email,
+    const payload = {
+      first_name: formData.firstName.trim(),
+      last_name: formData.lastName.trim(),
+      email,
       password: formData.password,
-      phone_number: formData.phoneNumber,
+      phone_number: formData.phoneNumber.trim(),
       role: ADMIN_ROLE,
     };
- // Check if there are any validation errors before submitting the form
-    if (passwordError || isLoading) {
-      return;
-    }
+    // Only sent when filled in; the very first admin needs no code.
+    if (formData.adminCode.trim())
+      payload.admin_code = formData.adminCode.trim();
 
-   try {
-      const res = await createUser({
-        ...postDataInfo,
-        password: formData.password,
-      });
-
-      console.log("[handleSubmit] API response received:", res);
-
-      if (res.data) {
-        console.log("[handleSubmit] Registration successful | User data:", res.data.data);
-        console.log("[handleSubmit] Storing pending verification email in localStorage:", formData.email);
-        localStorage.setItem("pendingVerificationEmail", formData.email);
-        dispatch(addUser(res.data.data));
-        console.log("[handleSubmit] Dispatched addUser to Redux store");
-        toast.success("OTP sent to your email. Please verify to complete registration.");
-        console.log("[handleSubmit] Navigating to /verify-otp");
-        navigate("/verify-otp");
-      } else {
-        const errorMessage = res.error?.data?.message || "Registration failed";
-        console.error("[handleSubmit] Registration failed — API error response:", {
-          status: res.error?.status,
-          message: errorMessage,
-          fullError: res.error,
-        });
-        toast.error(errorMessage);
-      }
+    try {
+      // The account is only created after the emailed OTP is verified, so
+      // there is no user/session yet — don't put anything in Redux here.
+      await createUser(payload).unwrap();
+      localStorage.setItem("pendingVerificationEmail", email);
+      toast.success(
+        "OTP sent to your email. Please verify to complete registration.",
+      );
+      navigate("/verify-otp");
     } catch (err) {
-      console.error("[handleSubmit] Unexpected error during registration:", err);
-      toast.error("An error occurred during registration");
+      toast.error(
+        err?.data?.message || "Registration failed. Please try again.",
+      );
     }
   };
-
- 
 
   return (
     <AuthLayout>
@@ -131,7 +106,6 @@ const UserSignUp = () => {
         Create an Admin Account
       </h2>
       <form className="bg-white rounded-lg p-8" onSubmit={handleSubmit}>
-
         {/* First & Last Name */}
         <div className="flex flex-col md:flex-row gap-4 md:gap-5">
           <div className="w-full md:w-1/2">
@@ -216,9 +190,30 @@ const UserSignUp = () => {
           </div>
         </div>
 
+        {/* Admin access code */}
+        <div className="gap-4 md:gap-5 pt-2">
+          <div className="w-full">
+            <label
+              htmlFor="adminCode"
+              className="text-[#000] font-workSans font-semibold"
+            >
+              Admin Access Code:
+            </label>
+            <input
+              type="password"
+              id="adminCode"
+              name="adminCode"
+              autoComplete="off"
+              value={formData.adminCode}
+              onChange={handleChange}
+              placeholder="Required unless you are the first admin"
+              className="w-full p-2 border-2 mt-2 rounded-lg outline-none border-[#7B7B7B] border-opacity-50 mb-4"
+            />
+          </div>
+        </div>
+
         {/* Password Fields */}
         <div className="flex flex-col md:flex-row gap-4 md:gap-5">
-
           {/* Password */}
           <div className="w-full md:w-1/2">
             <label
@@ -244,10 +239,11 @@ const UserSignUp = () => {
                 className="absolute right-3 top-2.5 text-gray-500 hover:text-gray-700 focus:outline-none"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
-                {showPassword
-                  ? <AiOutlineEyeInvisible size={20} />
-                  : <AiOutlineEye size={20} />
-                }
+                {showPassword ? (
+                  <AiOutlineEyeInvisible size={20} />
+                ) : (
+                  <AiOutlineEye size={20} />
+                )}
               </button>
             </div>
           </div>
@@ -275,12 +271,17 @@ const UserSignUp = () => {
                 type="button"
                 onClick={() => setShowConfirmPassword((prev) => !prev)}
                 className="absolute right-3 top-2.5 text-gray-500 hover:text-gray-700 focus:outline-none"
-                aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-              >
-                {showConfirmPassword
-                  ? <AiOutlineEyeInvisible size={20} />
-                  : <AiOutlineEye size={20} />
+                aria-label={
+                  showConfirmPassword
+                    ? "Hide confirm password"
+                    : "Show confirm password"
                 }
+              >
+                {showConfirmPassword ? (
+                  <AiOutlineEyeInvisible size={20} />
+                ) : (
+                  <AiOutlineEye size={20} />
+                )}
               </button>
             </div>
           </div>

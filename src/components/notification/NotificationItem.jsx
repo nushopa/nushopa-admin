@@ -1,10 +1,15 @@
 import { ListItem, ListItemPrefix } from "@material-tailwind/react";
 import { useNavigate } from "react-router-dom";
+import { useDispatch } from "react-redux";
+import { markNotificationRead } from "../../redux/notificationSlice";
+import { useMarkNotificationReadMutation } from "../../services/api";
 import { TruncateString } from "../../lib/util/truncateString";
 import { timeSince } from "../../lib/util/notificationTime";
 
 export default function NotificationItem({ item, compact = false }) {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const [markRead] = useMarkNotificationReadMutation();
 
   // Never crash the page because of one bad notification.
   if (!item || typeof item !== "object") return null;
@@ -23,6 +28,12 @@ export default function NotificationItem({ item, compact = false }) {
   const ago = validDate ? timeSince(item.createdAt) : "";
 
   const handleClick = () => {
+    // Opening a notification reads it: the badge drops immediately and the
+    // server remembers it for this admin.
+    if (item._id && !item.read) {
+      dispatch(markNotificationRead(item._id));
+      markRead(item._id);
+    }
     switch (item.category) {
       case "newsletter":
         navigate("/newsletter");
@@ -36,10 +47,25 @@ export default function NotificationItem({ item, compact = false }) {
       case "order":
       case "market-rep":
         if (item.orderId) navigate(`/order/${item.orderId}`);
+        else if (item.category === "order") navigate("/order");
         break;
       case "driver":
         navigate("/driver");
         break;
+      case "distributor":
+        navigate("/distributors");
+        break;
+      case "onboarding": {
+        const type = item.metadata?.userType;
+        navigate(
+          type === "marketrep"
+            ? "/distributors"
+            : type === "rider"
+              ? "/driver"
+              : "/customer",
+        );
+        break;
+      }
       default:
         break;
     }
@@ -72,7 +98,9 @@ export default function NotificationItem({ item, compact = false }) {
     case "support-portal":
       content = (
         <div>
-          <div className={titleDark}>Support Portal Message: {item.message}</div>
+          <div className={titleDark}>
+            Support Portal Message: {item.message}
+          </div>
           <p className="text-gray-600">{item.title}</p>
           {timeLine}
         </div>
@@ -120,16 +148,24 @@ export default function NotificationItem({ item, compact = false }) {
       );
   }
 
+  const unread = item.read === false;
+
   return (
     <ListItem
       onClick={handleClick}
+      aria-label={unread ? "Unread notification" : "Notification"}
       className={`group flex items-start ${
         compact ? "p-3" : "p-4"
-      } rounded-lg hover:bg-gray-100 cursor-pointer transition`}
+      } rounded-lg hover:bg-gray-100 cursor-pointer transition ${
+        unread ? "bg-green-50" : ""
+      }`}
     >
       <ListItemPrefix>
-        <div className="w-12 h-12 bg-mainGreen text-white flex items-center justify-center rounded-full">
+        <div className="relative w-12 h-12 bg-mainGreen text-white flex items-center justify-center rounded-full">
           PF
+          {unread && (
+            <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-red-500" />
+          )}
         </div>
       </ListItemPrefix>
       {content}

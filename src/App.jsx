@@ -8,6 +8,7 @@ import "react-toastify/dist/ReactToastify.css";
 import ProductDescription from "./pages/productDescription";
 import Customer from "./pages/customer";
 import UserSignUp from "./pages/auth/userSignUp";
+import OTPVerification from "./pages/auth/otpVerification";
 import Order from "./pages/order";
 import OrderDetails from "./pages/orderDetails";
 import Newsletter from "./pages/newsletter";
@@ -22,6 +23,8 @@ import NotificationPage from "./pages/notification";
 import { DistributorDetail } from "./components/molecule/distributorsTable/distributorsDetail";
 import GalleryPage from "./pages/GalleryPage";
 import Categories from "./pages/categories";
+import Ingredients from "./pages/ingredients";
+import IngredientDetail from "./pages/ingredientDetail";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 
 function App() {
@@ -32,6 +35,7 @@ function App() {
           <Routes>
             <Route path="/sign-in" element={<UserSignIn />} />
             <Route path="/sign-up" element={<UserSignUp />} />
+            <Route path="/verify-otp" element={<OTPVerification />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/products" element={<Landing />} />
@@ -53,6 +57,8 @@ function App() {
               <Route path="/categories" element={<Categories />} />
               <Route path="/chat/:distributorId" element={<ChatApp />} />
               <Route path="/gallery" element={<GalleryPage />} />
+              <Route path="/ingredients" element={<Ingredients />} />
+              <Route path="/ingredients/:id" element={<IngredientDetail />} />
             </Route>
           </Routes>
         </ErrorBoundary>

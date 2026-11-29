@@ -1,12 +1,15 @@
 import { useState, useRef } from "react";
 import { useUploadAdvertMutation } from "../../services/api";
 import { toast } from "react-toastify";
+import ProductSelect from "./ProductSelect";
 
-export default function UploadModal({ onClose, onUpload }) {
+export default function UploadModal({ onClose, onUpload, type = "normal" }) {
+  const isPromotion = type === "promotion";
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState(null);
   const [file, setFile] = useState(null);
   const [title, setTitle] = useState("");
+  const [productId, setProductId] = useState("");
   const inputRef = useRef();
 
   const [uploadAdvert, { isLoading }] = useUploadAdvertMutation();
@@ -39,6 +42,9 @@ export default function UploadModal({ onClose, onUpload }) {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("title", title.trim());
+    formData.append("type", type);
+    // A promotion's product is optional; send it only when one was chosen.
+    if (isPromotion && productId) formData.append("product_id", productId);
 
     try {
       const result = await uploadAdvert(formData).unwrap();
@@ -73,8 +79,13 @@ export default function UploadModal({ onClose, onUpload }) {
           className="text-2xl font-light text-zinc-100 mb-6"
           style={{ fontFamily: "Georgia, serif" }}
         >
-          Add an Image
+          {isPromotion ? "Add a Promotion" : "Add an Image"}
         </h2>
+        <p className="-mt-4 mb-6 text-xs text-zinc-500">
+          {isPromotion
+            ? "Shown as a popup when customers visit. It can promote anything. Link a product only if you want a tap to open it."
+            : "Shown in the storefront banner carousel."}
+        </p>
 
         {/* Title Input */}
         <input
@@ -85,6 +96,10 @@ export default function UploadModal({ onClose, onUpload }) {
           onChange={(e) => setTitle(e.target.value)}
           className="w-full mb-4 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-200 text-sm"
         />
+
+        {isPromotion && (
+          <ProductSelect value={productId} onChange={setProductId} />
+        )}
 
         {/* Dropzone */}
         <div
@@ -138,6 +153,7 @@ export default function UploadModal({ onClose, onUpload }) {
                 setPreview(null);
                 setFile(null);
                 setTitle("");
+                setProductId("");
               }}
               className="px-5 py-2.5 rounded-lg border border-zinc-700 text-zinc-400 text-xs font-mono tracking-wider hover:border-zinc-500 hover:text-zinc-200 transition-all"
             >

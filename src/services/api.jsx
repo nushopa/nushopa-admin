@@ -30,6 +30,8 @@ export const adminApi = createApi({
     "PriceList",
     "DeliveryProvider",
     "Contact",
+    "Store",
+    "Ingredient",
   ],
   baseQuery,
   endpoints: (builder) => ({
@@ -91,6 +93,15 @@ export const adminApi = createApi({
         url: "product/stock",
         method: "PATCH",
         body: { id, out_of_stock },
+      }),
+      invalidatesTags: ["Product"],
+    }),
+    // Admin switch: stop / resume customers ordering one product.
+    toggleProductDisabled: builder.mutation({
+      query: ({ id, is_disabled }) => ({
+        url: "product/disable",
+        method: "PATCH",
+        body: { id, is_disabled },
       }),
       invalidatesTags: ["Product"],
     }),
@@ -340,14 +351,86 @@ export const adminApi = createApi({
     }),
 
     // ---------- Notifications ----------
+    // Admin feed: { notifications: [{..., read}], unreadCount }
     getNotifications: builder.query({
-      query: () => "notification",
+      query: () => "notification/admin",
       providesTags: ["Notification"],
+    }),
+    markNotificationRead: builder.mutation({
+      query: (id) => ({
+        url: `notification/admin/${id}/read`,
+        method: "PATCH",
+      }),
+      invalidatesTags: ["Notification"],
+    }),
+    markAllNotificationsRead: builder.mutation({
+      query: () => ({ url: "notification/admin/read-all", method: "PATCH" }),
+      invalidatesTags: ["Notification"],
+    }),
+
+    // ---------- Ingredient lists ----------
+    getIngredientLists: builder.query({
+      query: () => "ingredients/admin/all",
+      providesTags: ["Ingredient"],
+    }),
+    getIngredientList: builder.query({
+      query: (id) => `ingredients/admin/${id}`,
+      providesTags: ["Ingredient"],
+    }),
+    createIngredientList: builder.mutation({
+      query: (body) => ({ url: "ingredients", method: "POST", body }),
+      invalidatesTags: ["Ingredient"],
+    }),
+    updateIngredientList: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `ingredients/${id}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["Ingredient"],
+    }),
+    deleteIngredientList: builder.mutation({
+      query: (id) => ({ url: `ingredients/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Ingredient"],
+    }),
+    addIngredientItem: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `ingredients/${id}/items`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Ingredient"],
+    }),
+    updateIngredientItem: builder.mutation({
+      query: ({ id, productId, quantity }) => ({
+        url: `ingredients/${id}/items/${productId}`,
+        method: "PATCH",
+        body: { quantity },
+      }),
+      invalidatesTags: ["Ingredient"],
+    }),
+    removeIngredientItem: builder.mutation({
+      query: ({ id, productId }) => ({
+        url: `ingredients/${id}/items/${productId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Ingredient"],
+    }),
+
+    // ---------- Market open / closed ----------
+    getStoreStatus: builder.query({
+      query: () => "store/status",
+      providesTags: ["Store"],
+    }),
+    updateStoreStatus: builder.mutation({
+      query: (data) => ({ url: "store/status", method: "PATCH", body: data }),
+      invalidatesTags: ["Store"],
     }),
 
     // ---------- Adverts ----------
+    // type: "normal" | "promotion" | undefined (all)
     getAdverts: builder.query({
-      query: () => "adverts",
+      query: (type) => (type ? `adverts?type=${type}` : "adverts"),
       providesTags: ["Advert"],
     }),
     uploadAdvert: builder.mutation({
@@ -384,6 +467,7 @@ export const {
   useAddProductMutation,
   useUpdateProductMutation,
   useToggleProductStockMutation,
+  useToggleProductDisabledMutation,
   useDeleteProductMutation,
   useGetCategoryQuery,
   useGetOrdersQuery,
@@ -426,6 +510,18 @@ export const {
   useDeleteNewsletterMutation,
   useGetContactsQuery,
   useGetNotificationsQuery,
+  useMarkNotificationReadMutation,
+  useMarkAllNotificationsReadMutation,
+  useGetIngredientListsQuery,
+  useGetIngredientListQuery,
+  useCreateIngredientListMutation,
+  useUpdateIngredientListMutation,
+  useDeleteIngredientListMutation,
+  useAddIngredientItemMutation,
+  useUpdateIngredientItemMutation,
+  useRemoveIngredientItemMutation,
+  useGetStoreStatusQuery,
+  useUpdateStoreStatusMutation,
   useGetAdvertsQuery,
   useUploadAdvertMutation,
   useEditAdvertMutation,

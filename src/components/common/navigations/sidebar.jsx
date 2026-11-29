@@ -12,6 +12,7 @@ import {
   LifebuoyIcon as SupportSolid,
   PhotoIcon as AdvertsSolid,
   Squares2X2Icon as CategoriesSolid,
+  ListBulletIcon as IngredientsSolid,
 } from "@heroicons/react/24/solid";
 import {
   PresentationChartBarIcon as DashboardOutline,
@@ -24,6 +25,7 @@ import {
   PhotoIcon as AdvertsOutline,
   ArrowRightOnRectangleIcon,
   Squares2X2Icon as CategoriesOutline,
+  ListBulletIcon as IngredientsOutline,
 } from "@heroicons/react/24/outline";
 import { adminApi, useLogoutAdminMutation } from "../../../services/api";
 import { clearUser } from "../../../redux/user";
@@ -89,6 +91,12 @@ const menuItems = [
     path: "/categories",
     icon: CategoriesOutline,
     activeIcon: CategoriesSolid,
+  },
+  {
+    label: "Ingredients",
+    path: "/ingredients",
+    icon: IngredientsOutline,
+    activeIcon: IngredientsSolid,
   },
 ];
 
