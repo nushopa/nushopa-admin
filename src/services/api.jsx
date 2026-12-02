@@ -33,6 +33,7 @@ export const adminApi = createApi({
     "Store",
     "Ingredient",
     "Referral",
+    "Story",
   ],
   baseQuery,
   endpoints: (builder) => ({
@@ -447,6 +448,28 @@ export const adminApi = createApi({
       query: (id) => ({ url: `ingredients/${id}`, method: "DELETE" }),
       invalidatesTags: ["Ingredient"],
     }),
+
+    // ---------- Stories / blog ----------
+    getStories: builder.query({
+      query: () => "stories/admin/all",
+      providesTags: ["Story"],
+    }),
+    getStory: builder.query({
+      query: (id) => `stories/admin/${id}`,
+      providesTags: ["Story"],
+    }),
+    createStory: builder.mutation({
+      query: (body) => ({ url: "stories", method: "POST", body }),
+      invalidatesTags: ["Story"],
+    }),
+    updateStory: builder.mutation({
+      query: ({ id, body }) => ({ url: `stories/${id}`, method: "PUT", body }),
+      invalidatesTags: ["Story"],
+    }),
+    deleteStory: builder.mutation({
+      query: (id) => ({ url: `stories/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Story"],
+    }),
     addIngredientItem: builder.mutation({
       query: ({ id, ...body }) => ({
         url: `ingredients/${id}/items`,
@@ -577,6 +600,11 @@ export const {
   useCreateIngredientListMutation,
   useUpdateIngredientListMutation,
   useDeleteIngredientListMutation,
+  useGetStoriesQuery,
+  useGetStoryQuery,
+  useCreateStoryMutation,
+  useUpdateStoryMutation,
+  useDeleteStoryMutation,
   useAddIngredientItemMutation,
   useUpdateIngredientItemMutation,
   useRemoveIngredientItemMutation,

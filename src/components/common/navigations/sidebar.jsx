@@ -14,6 +14,7 @@ import {
   Squares2X2Icon as CategoriesSolid,
   ListBulletIcon as IngredientsSolid,
   GiftIcon as ReferralsSolid,
+  BookOpenIcon as StoriesSolid,
 } from "@heroicons/react/24/solid";
 import {
   PresentationChartBarIcon as DashboardOutline,
@@ -28,6 +29,7 @@ import {
   Squares2X2Icon as CategoriesOutline,
   ListBulletIcon as IngredientsOutline,
   GiftIcon as ReferralsOutline,
+  BookOpenIcon as StoriesOutline,
 } from "@heroicons/react/24/outline";
 import { adminApi, useLogoutAdminMutation } from "../../../services/api";
 import { clearUser } from "../../../redux/user";
@@ -74,6 +76,12 @@ const menuItems = [
     path: "/newsletter",
     icon: NewsletterOutline,
     activeIcon: NewsletterSolid,
+  },
+  {
+    label: "Stories",
+    path: "/stories",
+    icon: StoriesOutline,
+    activeIcon: StoriesSolid,
   },
   {
     label: "Adverts",

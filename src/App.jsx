@@ -25,6 +25,7 @@ import { DistributorDetail } from "./components/molecule/distributorsTable/distr
 import GalleryPage from "./pages/GalleryPage";
 import Categories from "./pages/categories";
 import Ingredients from "./pages/ingredients";
+import Stories from "./pages/stories";
 import IngredientDetail from "./pages/ingredientDetail";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 
@@ -60,6 +61,7 @@ function App() {
               <Route path="/chat/:distributorId" element={<ChatApp />} />
               <Route path="/gallery" element={<GalleryPage />} />
               <Route path="/ingredients" element={<Ingredients />} />
+              <Route path="/stories" element={<Stories />} />
               <Route path="/ingredients/:id" element={<IngredientDetail />} />
             </Route>
           </Routes>
