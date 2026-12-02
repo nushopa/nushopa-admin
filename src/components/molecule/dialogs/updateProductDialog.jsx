@@ -19,7 +19,7 @@ import {
   PriceOptionsEditor,
   cleanPriceOptions,
   isEmptyHtml,
-} from "./PriceOptionsEditor";
+} from "./priceOptionsEditor";
 
 const ALT_SLOTS = [1, 2, 3];
 
