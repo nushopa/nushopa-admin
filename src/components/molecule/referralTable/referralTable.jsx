@@ -160,6 +160,11 @@ function Row({ reward }) {
         <div className="text-xs text-gray-500">
           earned {fmt(reward.created_at)}
         </div>
+        {reward.claimed_at && (
+          <div className="text-xs text-green-700">
+            claimed {fmt(reward.claimed_at)}
+          </div>
+        )}
       </td>
       <td className="p-3">
         <span
@@ -185,17 +190,22 @@ function Row({ reward }) {
       </td>
       <td className="p-3">
         <div className="flex flex-wrap gap-2">
-          {reward.status === "pending_approval" && (
-            <Button
-              size="sm"
-              color="green"
-              className={btn}
-              disabled={busy}
-              onClick={onApprove}
-            >
-              Approve
-            </Button>
-          )}
+          {reward.status === "pending_approval" &&
+            (reward.claimed_at ? (
+              <Button
+                size="sm"
+                color="green"
+                className={btn}
+                disabled={busy}
+                onClick={onApprove}
+              >
+                Approve
+              </Button>
+            ) : (
+              <span className="text-xs text-gray-500">
+                Waiting for customer claim
+              </span>
+            ))}
           {reward.status === "failed" && (
             <Button
               size="sm"

@@ -41,20 +41,29 @@ export function AssignDistributorModal({
 
   // Only hit the API while the modal is open.
   const { data, isFetching } = useGetDistributorsQuery(
-    { page: currentPage, limit: ITEMS_PER_PAGE },
-    { skip: !open }
+    { page: currentPage, limit: ITEMS_PER_PAGE, assignmentEligible: true },
+    { skip: !open },
   );
-  const distributors = data?.distributors ?? EMPTY;
+  const eligibleDistributors = data?.distributors ?? EMPTY;
   const totalPages = data?.totalPages || 1;
 
   const { data: assignmentData } = useGetAssignedDistributorQuery(orderID, {
     skip: !open || !orderID,
   });
+  const assignedDistributor = assignmentData?.distributor;
+  const distributors =
+    assignedDistributor &&
+    !eligibleDistributors.some((d) => d._id === assignedDistributor._id)
+      ? [assignedDistributor, ...eligibleDistributors]
+      : eligibleDistributors;
   const assignedDistributorId = assignmentData?.distributor?._id ?? null;
 
   const filteredDistributors = useMemo(() => {
     const q = searchField.toLowerCase();
-    const has = (v) => String(v ?? "").toLowerCase().includes(q);
+    const has = (v) =>
+      String(v ?? "")
+        .toLowerCase()
+        .includes(q);
     return distributors.filter(
       (d) =>
         has(d.city) ||
@@ -65,7 +74,7 @@ export function AssignDistributorModal({
         has(d.first_name) ||
         has(d.last_name) ||
         has(d.firstName) ||
-        has(d.lastName)
+        has(d.lastName),
     );
   }, [distributors, searchField]);
 
@@ -80,6 +89,12 @@ export function AssignDistributorModal({
 
   const doAssign = async (distributorId) => {
     try {
+      if (assignedDistributorId && assignedDistributorId !== distributorId) {
+        await updateUnassign({
+          orderID,
+          distributorID: assignedDistributorId,
+        }).unwrap();
+      }
       const res = await updateAssign({
         orderID,
         distributorID: distributorId,

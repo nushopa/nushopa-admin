@@ -14,6 +14,7 @@ import { AssignUnassignButton } from "../../assignButton/AssignUnassignButton";
 import {
   useDeleteDistributorMutation,
   useGetDistributorAssignmentQuery,
+  useGetOrdersQuery,
   useGetDistributorQuery,
   usePatchDistributorStatusMutation,
   useUpdateAssignMutation,
@@ -32,6 +33,8 @@ export function DistributorDetail() {
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [isAssignOrderModalOpen, setIsAssignOrderModalOpen] = useState(false);
+  const [selectedOrderID, setSelectedOrderID] = useState("");
 
   const {
     data: distributorData,
@@ -66,12 +69,41 @@ export function DistributorDetail() {
   const linkedOrder = assignmentData?.order ?? null;
   const isAssigned = Boolean(linkedOrder);
   const linkedOrderId = linkedOrder?.orderID || linkedOrder?._id || null;
+  const canAssign =
+    distributor?.status === "approved" &&
+    distributor?.profile_completed === true;
+  const { data: ordersData, isFetching: loadingOrders } = useGetOrdersQuery(
+    { page: 1, limit: 100 },
+    { skip: isAssigned || !canAssign },
+  );
+  const availableOrders = (ordersData?.orders ?? []).filter(
+    (order) => !order.distributor_assigned,
+  );
 
-  const handleAssign = async () => {
+  const handleAssign = () => {
+    if (!canAssign) {
+      toast.error(
+        "This market rep must submit all required information and be approved before assignment.",
+      );
+      return;
+    }
+    setSelectedOrderID("");
+    setIsAssignOrderModalOpen(true);
+  };
+
+  const handleAssignSelectedOrder = async () => {
+    if (!selectedOrderID) {
+      toast.error("Select an order first.");
+      return;
+    }
     try {
-      const res = await updateAssign({ distributorID: distributorId }).unwrap();
-      const orderID = res?.order?.orderID;
+      const res = await updateAssign({
+        orderID: selectedOrderID,
+        distributorID: distributorId,
+      }).unwrap();
+      const orderID = res?.order?.orderID || selectedOrderID;
       toast.success("Distributor assigned successfully!");
+      setIsAssignOrderModalOpen(false);
       if (orderID) navigate(`/chat/${distributorId}?order=${orderID}`);
     } catch (err) {
       toast.error(err?.data?.message || "Failed to assign distributor.");
@@ -112,7 +144,7 @@ export function DistributorDetail() {
       toast.success(
         newStatus === "approved"
           ? "Distributor approved. A confirmation email has been sent."
-          : "Distributor rejected. A notification email has been sent."
+          : "Distributor rejected. A notification email has been sent.",
       );
       setIsReviewModalOpen(false);
     } catch (err) {
@@ -176,9 +208,16 @@ export function DistributorDetail() {
               isAssigned={isAssigned}
               onAssign={handleAssign}
               onUnassign={handleUnassign}
+              isDisabled={!isAssigned && !canAssign}
               size="md"
               className="px-6 py-2"
             />
+            {!isAssigned && !canAssign && (
+              <p className="mt-2 text-xs text-red-700">
+                Approve this market rep after their required profile and ID
+                information has been submitted.
+              </p>
+            )}
           </div>
 
           {/* Profile & Details */}
@@ -249,7 +288,7 @@ export function DistributorDetail() {
                     distributor.createdAt
                       ? new Date(distributor.createdAt).toLocaleDateString(
                           "en-GB",
-                          { year: "numeric", month: "long", day: "numeric" }
+                          { year: "numeric", month: "long", day: "numeric" },
                         )
                       : null
                   }
@@ -270,6 +309,52 @@ export function DistributorDetail() {
             </Button>
           </div>
         </div>
+
+        <Dialog
+          open={isAssignOrderModalOpen}
+          handler={() => setIsAssignOrderModalOpen(false)}
+          size="md"
+        >
+          <DialogHeader>Choose an order</DialogHeader>
+          <DialogBody>
+            {loadingOrders ? (
+              <p>Loading available orders…</p>
+            ) : availableOrders.length === 0 ? (
+              <p className="text-sm text-gray-600">
+                There are no unassigned orders available right now.
+              </p>
+            ) : (
+              <select
+                value={selectedOrderID}
+                onChange={(event) => setSelectedOrderID(event.target.value)}
+                className="w-full rounded-md border border-gray-300 p-3"
+              >
+                <option value="">Select an unassigned order</option>
+                {availableOrders.map((order) => (
+                  <option key={order.orderID} value={order.orderID}>
+                    Order {order.orderID} · {order.status}
+                  </option>
+                ))}
+              </select>
+            )}
+          </DialogBody>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="text"
+              color="blue-gray"
+              onClick={() => setIsAssignOrderModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              color="green"
+              onClick={handleAssignSelectedOrder}
+              disabled={!selectedOrderID}
+            >
+              Assign to order
+            </Button>
+          </DialogFooter>
+        </Dialog>
 
         {/* Delete Confirmation Dialog */}
         <Dialog

@@ -223,7 +223,13 @@ export const adminApi = createApi({
 
     // ---------- Distributors ----------
     getDistributors: builder.query({
-      query: (args) => ({ url: "customers/distributors", params: paged(args) }),
+      query: (args) => ({
+        url: "customers/distributors",
+        params: {
+          ...paged(args),
+          assignmentEligible: args?.assignmentEligible,
+        },
+      }),
       providesTags: ["Distributor"],
     }),
     getDistributor: builder.query({
@@ -257,7 +263,13 @@ export const adminApi = createApi({
 
     // ---------- Drivers ----------
     getDrivers: builder.query({
-      query: (args) => ({ url: "driver", params: paged(args) }),
+      query: (args) => ({
+        url: "driver",
+        params: {
+          ...paged(args),
+          assignmentEligible: args?.assignmentEligible,
+        },
+      }),
       providesTags: ["Driver"],
     }),
     getDriver: builder.query({

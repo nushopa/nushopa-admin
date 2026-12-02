@@ -32,6 +32,7 @@ const ChatApp = () => {
   const { data: driversData } = useGetDriversQuery({
     page: 1,
     limit: DRIVER_LIMIT,
+    assignmentEligible: true,
   });
 
   const [assignDriver, { isLoading: assigning }] = useAssignDriverMutation();
@@ -42,10 +43,13 @@ const ChatApp = () => {
   // refreshes after assign / unassign.
   const currentAssigned = assignedDriver?.driver?._id ?? null;
 
-  const activeDrivers = useMemo(
-    () => (driversData?.driver ?? EMPTY).filter((d) => d.status === true),
-    [driversData]
-  );
+  const activeDrivers = useMemo(() => {
+    const eligible = driversData?.driver ?? EMPTY;
+    const current = assignedDriver?.driver;
+    return current && !eligible.some((driver) => driver._id === current._id)
+      ? [current, ...eligible]
+      : eligible;
+  }, [driversData, assignedDriver]);
 
   useEffect(() => {
     if (orderData) setStatus(orderData?.orders?.[0]?.status ?? "");
@@ -119,7 +123,7 @@ const ChatApp = () => {
         <div ref={bottomRef} />
 
         {showDriverList &&
-          status === "ready for pickup" &&
+          ["ready for pickup", "driver assigned"].includes(status) &&
           activeDrivers.length > 0 && (
             <div className="flex flex-col min-h-fit max-h-[10rem] overflow-y-auto fixed bottom-48 right-0 w-full max-w-[84%] space-y-2 p-4 bg-gray-100 rounded-lg">
               {activeDrivers.map((driver) => {

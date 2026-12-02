@@ -16,7 +16,11 @@ firebase.initializeApp({
 });
 
 firebase.messaging().onBackgroundMessage((payload) => {
-  const notification = payload.notification || {};
+  // FCM automatically displays notification messages while the app is in the
+  // background. Only create a notification here for data-only messages.
+  if (payload.notification) return;
+  const notification = payload.data || {};
+  if (!notification.title && !notification.body) return;
   self.registration.showNotification(notification.title || "Nushopa", {
     body: notification.body || "",
     icon: "/logo.png",
