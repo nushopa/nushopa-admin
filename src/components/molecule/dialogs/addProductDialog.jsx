@@ -18,7 +18,7 @@ import {
   PriceOptionsEditor,
   cleanPriceOptions,
   cheapestOption,
-} from "./PriceOptionsEditor";
+} from "./priceOptionsEditor";
 
 const INITIAL_FORM_DATA = {
   productName: "",
