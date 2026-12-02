@@ -13,6 +13,7 @@ export default function ProductDescription() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [active, setActive] = useState("");
+  const [optionId, setOptionId] = useState(null);
 
   const { data, isLoading, isError } = useSingleProductQuery(id);
   const product = data?.product;
@@ -24,9 +25,9 @@ export default function ProductDescription() {
   const relatedProducts = useMemo(
     () =>
       (relatedData?.products ?? []).filter(
-        (p) => p.product_cat === product?.product_cat && p._id !== product?._id
+        (p) => p.product_cat === product?.product_cat && p._id !== product?._id,
       ),
-    [relatedData, product]
+    [relatedData, product],
   );
 
   const formattedDate = useMemo(() => {
@@ -37,6 +38,15 @@ export default function ProductDescription() {
       day: "numeric",
     }).format(new Date(product.createdAt));
   }, [product]);
+
+  // Price options: the cheapest is shown until the shopper picks another.
+  const options = product?.price_options ?? [];
+  const selected =
+    options.find((o) => o._id === optionId) ??
+    (options.length
+      ? options.reduce((a, b) => (b.price < a.price ? b : a))
+      : null);
+  const displayPrice = selected ? selected.price : product?.product_price;
 
   if (isError) {
     return (
@@ -93,14 +103,41 @@ export default function ProductDescription() {
               <h1 className="text-3xl font-extrabold text-green-700 capitalize">
                 {product.product_name}
               </h1>
+
               <div className="text-2xl text-gray-900 font-semibold">
-                &#8358;{" "}
-                <span>{AddCommasToNumber(product.product_price ?? 0)}</span>
+                &#8358; <span>{AddCommasToNumber(displayPrice ?? 0)}</span>
               </div>
-              {product?.product_brand && (
+
+              {options.length > 0 && (
+                <div>
+                  <div className="text-gray-700 text-base mb-2">
+                    Choose size / option:
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {options.map((o) => (
+                      <button
+                        key={o._id}
+                        type="button"
+                        onClick={() => setOptionId(o._id)}
+                        className={`rounded-lg border px-4 py-2 text-sm ${
+                          selected?._id === o._id
+                            ? "border-green-700 bg-green-50 text-green-800 font-semibold"
+                            : "border-gray-300 text-gray-700 hover:border-green-600"
+                        }`}
+                      >
+                        {o.label} · &#8358;{AddCommasToNumber(o.price)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {product?.product_brand_name && (
                 <div className="text-gray-700 text-base">
                   Brand:{" "}
-                  <span className="text-green-600">{product.product_brand}</span>
+                  <span className="text-green-600">
+                    {product.product_brand_name}
+                  </span>
                 </div>
               )}
               <div className="text-gray-700 text-lg">
@@ -120,6 +157,7 @@ export default function ProductDescription() {
                 <span className="font-medium">{formattedDate}</span>
               </div>
             </div>
+
             <div className="mt-6">
               <h2 className="text-xl font-bold text-green-700 mb-2">
                 Description
@@ -146,6 +184,7 @@ export default function ProductDescription() {
                   className="min-w-[220px] bg-white rounded-2xl shadow-md hover:shadow-2xl transition-all duration-300 cursor-pointer"
                   onClick={() => {
                     setActive("");
+                    setOptionId(null);
                     navigate(`/product/${item._id}`);
                   }}
                 >
@@ -159,6 +198,7 @@ export default function ProductDescription() {
                       {TruncateString({ str: item.product_name, num: 16 })}
                     </div>
                     <div className="mt-1 text-gray-900 font-medium text-base">
+                      {item.price_options?.length > 0 ? "From " : ""}
                       &#8358; {AddCommasToNumber(item.product_price ?? 0)}
                     </div>
                   </div>

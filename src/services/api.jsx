@@ -32,6 +32,7 @@ export const adminApi = createApi({
     "Contact",
     "Store",
     "Ingredient",
+    "Referral",
   ],
   baseQuery,
   endpoints: (builder) => ({
@@ -334,6 +335,59 @@ export const adminApi = createApi({
       invalidatesTags: ["DeliveryProvider"],
     }),
 
+    // ---------- Referral rewards (1GB data for 5 paying referrals) ----------
+    getReferralRewards: builder.query({
+      query: ({
+        status = "pending_approval",
+        search = "",
+        page = 1,
+        limit = 15,
+      } = {}) => ({
+        url: "referral/admin/rewards",
+        params: { status, search, page, limit },
+      }),
+      providesTags: ["Referral"],
+    }),
+    approveReferralReward: builder.mutation({
+      query: ({ id, network, note }) => ({
+        url: `referral/admin/rewards/${id}/approve`,
+        method: "POST",
+        body: { network, note },
+      }),
+      invalidatesTags: ["Referral"],
+    }),
+    rejectReferralReward: builder.mutation({
+      query: ({ id, reason }) => ({
+        url: `referral/admin/rewards/${id}/reject`,
+        method: "POST",
+        body: { reason },
+      }),
+      invalidatesTags: ["Referral"],
+    }),
+    markReferralRewardCredited: builder.mutation({
+      query: ({ id, reference }) => ({
+        url: `referral/admin/rewards/${id}/mark-credited`,
+        method: "POST",
+        body: { reference },
+      }),
+      invalidatesTags: ["Referral"],
+    }),
+    checkReferralRewardStatus: builder.mutation({
+      query: (id) => ({
+        url: `referral/admin/rewards/${id}/check-status`,
+        method: "POST",
+      }),
+      invalidatesTags: ["Referral"],
+    }),
+    retryReferralReward: builder.mutation({
+      query: ({ id, network }) => ({
+        url: `referral/admin/rewards/${id}/retry`,
+        method: "POST",
+        body: { network },
+      }),
+      invalidatesTags: ["Referral"],
+    }),
+
     // ---------- Newsletter ----------
     getNewsletter: builder.query({
       query: (args) => ({ url: "news", params: paged(args) }),
@@ -507,6 +561,12 @@ export const {
   useGetFastDeliveryConfigQuery,
   useUpdateFastDeliveryConfigMutation,
   useGetNewsletterQuery,
+  useGetReferralRewardsQuery,
+  useApproveReferralRewardMutation,
+  useRejectReferralRewardMutation,
+  useMarkReferralRewardCreditedMutation,
+  useCheckReferralRewardStatusMutation,
+  useRetryReferralRewardMutation,
   useDeleteNewsletterMutation,
   useGetContactsQuery,
   useGetNotificationsQuery,

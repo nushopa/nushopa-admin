@@ -14,6 +14,11 @@ import {
 import { useAddImageMutation } from "../../../services/cloudinary";
 import { TextEditorReact } from "../../editor";
 import { $generateHtmlFromNodes } from "@lexical/html";
+import {
+  PriceOptionsEditor,
+  cleanPriceOptions,
+  cheapestOption,
+} from "./PriceOptionsEditor";
 
 const INITIAL_FORM_DATA = {
   productName: "",
@@ -30,13 +35,15 @@ export function AddProductForm({ handleOpen, open }) {
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [selectedSubSubcategory, setSelectedSubSubcategory] = useState("");
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
+  const [priceOptions, setPriceOptions] = useState([]);
   const [addImage] = useAddImageMutation();
   const [loading, setLoading] = useState(false);
   const [addProduct, { isLoading }] = useAddProductMutation();
   const [content, setContent] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Fetch categories and set initial values
+  const hasOptions = priceOptions.length > 0;
+
   // Categories are managed by the admin (Categories page). New products can
   // only go into categories that are currently visible in the shop.
   const { data: categoryData, isLoading: categoriesLoading } =
@@ -56,7 +63,6 @@ export function AddProductForm({ handleOpen, open }) {
     }
   }, [agriculturalData, selectedCategory]);
 
-  // Memoized subcategories and sub-subcategories based on selection
   const subcategories = useMemo(() => {
     const category = agriculturalData.find(
       (category) => category.category === selectedCategory,
@@ -73,13 +79,13 @@ export function AddProductForm({ handleOpen, open }) {
 
   const handleSelectCategory = (newOption) => {
     setSelectedCategory(newOption);
-    setSelectedSubcategory(""); // Reset subcategory
-    setSelectedSubSubcategory(""); // Reset sub-subcategory
+    setSelectedSubcategory("");
+    setSelectedSubSubcategory("");
   };
 
   const handleSelectSubcategory = (newOption) => {
     setSelectedSubcategory(newOption);
-    setSelectedSubSubcategory(""); // Reset sub-subcategory
+    setSelectedSubSubcategory("");
   };
 
   const handleSelectSubSubcategory = (newOption) => {
@@ -110,26 +116,25 @@ export function AddProductForm({ handleOpen, open }) {
         ...prevFormData,
         altImages: altImagesCopy,
       }));
+    } else if (name === "productCostPrice") {
+      const costPrice = parseFloat(value);
+      const sellingPrice = costPrice * 1.15;
+      setFormData((prevFormData) => ({
+        ...prevFormData,
+        [name]: value,
+        productAmount: isNaN(sellingPrice) ? "" : sellingPrice.toFixed(2),
+      }));
     } else {
-      if (name === "productCostPrice") {
-        const costPrice = parseFloat(value);
-        const sellingPrice = costPrice * 1.15;
-        setFormData((prevFormData) => ({
-          ...prevFormData,
-          [name]: value,
-          productAmount: isNaN(sellingPrice) ? "" : sellingPrice.toFixed(2),
-        }));
-      } else {
-        setFormData((prevFormData) => ({
-          ...prevFormData,
-          [name]: value,
-        }));
-      }
+      setFormData((prevFormData) => ({
+        ...prevFormData,
+        [name]: value,
+      }));
     }
   };
 
   const resetForm = () => {
     setFormData(INITIAL_FORM_DATA);
+    setPriceOptions([]);
     setContent("");
     setSelectedSubcategory("");
     setSelectedSubSubcategory("");
@@ -141,8 +146,21 @@ export function AddProductForm({ handleOpen, open }) {
     setLoading(true);
 
     try {
-      const costPrice = parseFloat(formData.productCostPrice);
-      const sellingPrice = parseFloat(formData.productAmount);
+      // Price options (if any) drive the product's base price and cost.
+      const { options, error: optionsError } = cleanPriceOptions(priceOptions);
+      if (optionsError) {
+        setErrorMessage(optionsError);
+        setLoading(false);
+        return;
+      }
+
+      const base = options.length ? cheapestOption(options) : null;
+      const costPrice = base
+        ? base.cost_price
+        : parseFloat(formData.productCostPrice);
+      const sellingPrice = base
+        ? base.price
+        : parseFloat(formData.productAmount);
 
       if (isNaN(costPrice) || isNaN(sellingPrice)) {
         setErrorMessage("Please enter a valid cost price and product amount.");
@@ -198,21 +216,22 @@ export function AddProductForm({ handleOpen, open }) {
         product_sub_sub_cat: selectedSubSubcategory,
         alt_image: altImageUrls.filter(Boolean),
         product_des: content,
-        product_price: parseInt(sellingPrice, 10),
+        // parseInt used to truncate decimals (e.g. 1150.75 -> 1150)
+        product_price: sellingPrice,
         product_cost_price: costPrice,
+        price_options: options,
         product_rate: 5,
       };
 
       await addProduct(postDataInfo).unwrap();
 
-      // Reset local state and close + refetch instead of a full page
-      // reload, which used to reset pagination/search and reload the
-      // entire app.
       resetForm();
       handleOpen(true);
     } catch (error) {
       console.error("Error submitting product:", error);
-      setErrorMessage("Failed to add product. Please try again.");
+      setErrorMessage(
+        error?.data?.message || "Failed to add product. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -268,6 +287,7 @@ export function AddProductForm({ handleOpen, open }) {
                   <Input
                     type="number"
                     size="lg"
+                    disabled={hasOptions}
                     className="py-[.65rem] px-4 ps-9 pe-16 block w-ful border-gray-400 border shadow-sm rounded-lg text-sm"
                     placeholder="0.00"
                     name="productCostPrice"
@@ -315,6 +335,12 @@ export function AddProductForm({ handleOpen, open }) {
                 />
               </div>
             </div>
+
+            <PriceOptionsEditor
+              options={priceOptions}
+              onChange={setPriceOptions}
+            />
+
             <div className="-mb-2">
               <Typography variant="h6">Product Image</Typography>
               <label htmlFor="file-input-medium" className="sr-only">
@@ -330,7 +356,6 @@ export function AddProductForm({ handleOpen, open }) {
             </div>
 
             <div className="-mb-2 flex gap-3 w-full">
-              {/* Category Dropdown */}
               <div className="w-1/3">
                 <Typography variant="h6">Add Category</Typography>
                 {categoriesLoading ? (
@@ -351,7 +376,6 @@ export function AddProductForm({ handleOpen, open }) {
                 )}
               </div>
 
-              {/* Subcategory Dropdown */}
               <div className="w-1/3">
                 <Typography variant="h6">Choose Subcategory</Typography>
                 <select
@@ -369,7 +393,6 @@ export function AddProductForm({ handleOpen, open }) {
                 </select>
               </div>
 
-              {/* Sub-Subcategory Dropdown */}
               <div className="w-1/3">
                 <Typography variant="h6">Choose Sub-Subcategory</Typography>
                 <select

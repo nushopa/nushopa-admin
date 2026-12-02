@@ -9,455 +9,548 @@ import {
 import { useEffect, useState } from "react";
 import {
   useGetAdminCategoriesQuery,
+  useSingleProductQuery,
   useUpdateProductMutation,
 } from "../../../services/api";
 import { useAddImageMutation } from "../../../services/cloudinary";
-import axios from "axios";
 import { TextEditorReact } from "../../editor";
 import { $generateHtmlFromNodes } from "@lexical/html";
+import {
+  PriceOptionsEditor,
+  cleanPriceOptions,
+  isEmptyHtml,
+} from "./PriceOptionsEditor";
+
+const ALT_SLOTS = [1, 2, 3];
+
+const EMPTY_FORM = {
+  productName: "",
+  productBrandName: "",
+  productAmount: "",
+  productCostPrice: "",
+  productImage: null,
+  productQuantity: "",
+  altImages: [], // newly chosen files, by slot
+};
 
 export function UpdateProductForm({ handleOpen, open, productId }) {
   const { data: categoryData } = useGetAdminCategoriesQuery();
   const agriculturalData = categoryData?.agriculturalCategories ?? [];
+
+  // Load the product through RTK Query (GET product/:id, the same route the
+  // product page uses). Re-fetch every time the dialog opens so the form
+  // always shows the latest saved values.
+  const { data: productData, isFetching: loadingProduct } =
+    useSingleProductQuery(productId, {
+      skip: !productId,
+      refetchOnMountOrArgChange: true,
+    });
+  const product = productData?.product;
+
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [selectedSubSubcategory, setSelectedSubSubcategory] = useState("");
-  const [formData, setFormData] = useState({
-    productName: "",
-    productBrandName: "",
-    productAmount: 0,
-    productCostPrice: 0,
-    productImage: null,
-    productQuantity: 0,
-    altImages: [],
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [priceOptions, setPriceOptions] = useState([]);
   const [addImage] = useAddImageMutation();
   const [updateProduct, { isLoading }] = useUpdateProductMutation();
+  const [uploading, setUploading] = useState(false);
   const [content, setContent] = useState("");
+  // The saved description, passed to the editor so it opens with the text.
+  const [initialDescription, setInitialDescription] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  // Track a local preview URL so the user gets visual confirmation their
-  // new image was picked (helps diagnose "did my picture actually change" issues).
+
+  // What is currently saved, shown as thumbnails.
+  const [currentImage, setCurrentImage] = useState("");
+  const [currentAltImages, setCurrentAltImages] = useState([]);
+  // Previews of newly chosen files.
   const [imagePreview, setImagePreview] = useState(null);
+  const [altPreviews, setAltPreviews] = useState([]);
+
+  const hasOptions = priceOptions.length > 0;
+
+  // Fill the whole form from the saved product.
+  useEffect(() => {
+    if (!product) return;
+
+    setSelectedCategory(product.product_cat ?? "");
+    setSelectedSubcategory(product.product_sub_cat ?? "");
+    setSelectedSubSubcategory(product.product_sub_sub_cat ?? "");
+    setContent(product.product_des || "");
+    setInitialDescription(product.product_des || "");
+    setFormData({
+      productName: product.product_name ?? "",
+      productBrandName: product.product_brand_name ?? "",
+      productAmount: product.product_price ?? "",
+      productCostPrice: product.product_cost_price ?? "",
+      productQuantity: product.product_total ?? "",
+      productImage: null,
+      altImages: [],
+    });
+    setPriceOptions(
+      (product.price_options ?? []).map((o) => ({
+        _id: o._id,
+        label: o.label,
+        cost_price: String(o.cost_price),
+        price: String(o.price),
+        units: o.units ?? 1,
+      })),
+    );
+    setCurrentImage(product.product_image ?? "");
+    setCurrentAltImages(product.alt_image ?? []);
+    setImagePreview(null);
+    setAltPreviews([]);
+    setErrorMessage("");
+  }, [product]);
+
+  // Clear everything when the dialog closes so the next product starts clean.
+  useEffect(() => {
+    if (!productId) {
+      setFormData(EMPTY_FORM);
+      setPriceOptions([]);
+      setContent("");
+      setInitialDescription("");
+      setCurrentImage("");
+      setCurrentAltImages([]);
+      setImagePreview(null);
+      setAltPreviews([]);
+      setSelectedCategory("");
+      setSelectedSubcategory("");
+      setSelectedSubSubcategory("");
+      setErrorMessage("");
+    }
+  }, [productId]);
 
   const handleEditorChange = (editorState, editor) => {
     editorState.read(() => {
-      const html = $generateHtmlFromNodes(editor);
-      setContent(html);
+      setContent($generateHtmlFromNodes(editor));
     });
   };
-
-  useEffect(() => {
-    if (productId) {
-      axios
-        .get(`${import.meta.env.VITE_BASE_URL}product/get/${productId}`)
-        .then((response) => {
-          if (response) {
-            let product = response.data.product;
-            setSelectedCategory(product.product_cat);
-            setSelectedSubcategory(product.product_sub_cat);
-            setSelectedSubSubcategory(product.product_sub_sub_cat);
-            setContent(product.product_des);
-            setFormData({
-              productName: product.product_name,
-              productBrandName: product.product_brand_name,
-              productAmount: product.product_price,
-              productCostPrice: product.product_cost_price,
-              productQuantity: product.product_total,
-              altImages: [],
-              productImage: null,
-            });
-            setImagePreview(null);
-            setErrorMessage("");
-          }
-        })
-        .catch((error) => {
-          console.error("Error fetching address book:", error);
-        });
-    }
-  }, [productId]);
 
   const handleChange = (e) => {
     const { name, value, files } = e.target;
 
     if (name === "productImage") {
       const file = files[0] || null;
-      setFormData((prevFormData) => ({
-        ...prevFormData,
-        [name]: file,
-      }));
+      setFormData((prev) => ({ ...prev, productImage: file }));
       setImagePreview(file ? URL.createObjectURL(file) : null);
     } else if (name.startsWith("altImage")) {
-      const altImageIndex = parseInt(name.replace("altImage", ""), 10) - 1;
-      const altImagesCopy = [...formData.altImages];
-      altImagesCopy[altImageIndex] = files[0] || null; // Use null if no file is selected
+      const i = parseInt(name.replace("altImage", ""), 10) - 1;
+      const file = files[0] || null;
 
-      setFormData((prevFormData) => ({
-        ...prevFormData,
-        altImages: altImagesCopy,
-      }));
+      setFormData((prev) => {
+        const copy = [...prev.altImages];
+        copy[i] = file;
+        return { ...prev, altImages: copy };
+      });
+      setAltPreviews((prev) => {
+        const copy = [...prev];
+        copy[i] = file ? URL.createObjectURL(file) : null;
+        return copy;
+      });
     } else {
-      setFormData((prevFormData) => ({
-        ...prevFormData,
-        [name]: value,
-      }));
+      setFormData((prev) => ({ ...prev, [name]: value }));
     }
   };
 
-  const handleSelectCategory = (newOption) => {
-    setSelectedCategory(newOption);
-    setSelectedSubcategory(""); // Reset subcategory when changing category
-    setSelectedSubSubcategory(""); // Reset subsubcategory when changing category
+  const handleSelectCategory = (v) => {
+    setSelectedCategory(v);
+    setSelectedSubcategory("");
+    setSelectedSubSubcategory("");
   };
 
-  const handleSelectSubcategory = (newOption) => {
-    setSelectedSubcategory(newOption);
-    setSelectedSubSubcategory(""); // Reset subsubcategory when changing subcategory
+  const handleSelectSubcategory = (v) => {
+    setSelectedSubcategory(v);
+    setSelectedSubSubcategory("");
   };
 
-  const handleSelectSubSubcategory = (newOption) => {
-    setSelectedSubSubcategory(newOption);
-  };
+  const isBlank = (v) => v === "" || v === null || v === undefined;
 
   const handleSubmit = async () => {
     setErrorMessage("");
     try {
+      // Validate first so nothing is uploaded on a bad form.
+      const { options, error: optionsError } = cleanPriceOptions(priceOptions);
+      if (optionsError) {
+        setErrorMessage(optionsError);
+        return;
+      }
+
+      if (!hasOptions) {
+        const cost = parseFloat(formData.productCostPrice);
+        const price = parseFloat(formData.productAmount);
+        if (isNaN(cost) || isNaN(price) || price <= cost) {
+          setErrorMessage("Product amount must be greater than cost price.");
+          return;
+        }
+      }
+
+      setUploading(true);
+
+      // Replacement main image, only if one was chosen.
       let mainImageUrl = null;
-      let altImageUrls = [];
-
-      // Upload the replacement main image, if one was chosen. This is the
-      // step that previously silently failed to reflect in the update —
-      // if the upload succeeded but returned no secure_url, the code
-      // would fall through and never set product_image, so the old image
-      // stayed in place with no error shown to the user.
       if (formData.productImage) {
-        const mainImageResponse = await addImage(formData.productImage);
-        mainImageUrl = mainImageResponse?.data?.secure_url;
-
+        const res = await addImage(formData.productImage);
+        mainImageUrl = res?.data?.secure_url;
         if (!mainImageUrl) {
           setErrorMessage("Main image upload failed. Please try again.");
           return;
         }
       }
 
-      // Upload alt images to Cloudinary if they are selected
-      if (formData.altImages.length > 0) {
-        altImageUrls = await Promise.all(
-          formData.altImages.map(async (altImage) => {
-            if (altImage) {
-              const altImageResponse = await addImage(altImage);
-              return altImageResponse?.data?.secure_url;
-            }
-            return null;
-          }),
-        );
-      }
+      // Alt images: keep the saved image in each slot unless a new file was
+      // chosen for that slot.
+      const finalAlt = await Promise.all(
+        ALT_SLOTS.map(async (_, i) => {
+          const file = formData.altImages[i];
+          if (file) {
+            const res = await addImage(file);
+            return res?.data?.secure_url || currentAltImages[i] || null;
+          }
+          return currentAltImages[i] || null;
+        }),
+      );
 
       const updateDataInfo = {
-        id: productId, // Provide the product ID for the update
+        id: productId,
+        alt_image: finalAlt.filter(Boolean),
+        price_options: options, // [] removes all options; _id keeps carts/orders linked
       };
 
-      // Add fields to updateDataInfo only if they are changed
-      if (formData.productName) {
+      if (!isBlank(formData.productName)) {
         updateDataInfo.product_name = formData.productName;
       }
-
-      if (formData.productBrandName) {
+      if (!isBlank(formData.productBrandName)) {
         updateDataInfo.product_brand_name = formData.productBrandName;
       }
-
-      // Use the freshly uploaded image URL. This is set from the
-      // addImage() call above, so it always reflects the newly chosen
-      // file rather than a stale/undefined reference.
-      if (mainImageUrl) {
-        updateDataInfo.product_image = mainImageUrl;
-      }
-
-      if (
-        formData.productQuantity !== "" &&
-        formData.productQuantity !== null &&
-        formData.productQuantity !== undefined
-      ) {
+      if (mainImageUrl) updateDataInfo.product_image = mainImageUrl;
+      if (!isBlank(formData.productQuantity)) {
         updateDataInfo.product_total = parseInt(formData.productQuantity, 10);
       }
-
-      if (selectedCategory) {
-        updateDataInfo.product_cat = selectedCategory;
-      }
-
+      if (selectedCategory) updateDataInfo.product_cat = selectedCategory;
       if (selectedSubcategory) {
         updateDataInfo.product_sub_cat = selectedSubcategory;
       }
-
       if (selectedSubSubcategory) {
         updateDataInfo.product_sub_sub_cat = selectedSubSubcategory;
       }
 
-      const filteredAltUrls = altImageUrls.filter((url) => url !== null);
-      if (filteredAltUrls.length > 0) {
-        updateDataInfo.alt_image = filteredAltUrls;
+      // Never send an empty description: it would overwrite the saved one.
+      if (!isEmptyHtml(content)) updateDataInfo.product_des = content;
+
+      // With options the server derives the base price from the cheapest one.
+      if (!hasOptions) {
+        if (!isBlank(formData.productAmount)) {
+          updateDataInfo.product_price = parseFloat(formData.productAmount);
+        }
+        if (!isBlank(formData.productCostPrice)) {
+          updateDataInfo.product_cost_price = parseFloat(
+            formData.productCostPrice,
+          );
+        }
       }
 
-      if (content) {
-        updateDataInfo.product_des = content;
-      }
-
-      if (
-        formData.productAmount !== "" &&
-        formData.productAmount !== null &&
-        formData.productAmount !== undefined
-      ) {
-        updateDataInfo.product_price = parseFloat(formData.productAmount);
-      }
-      if (
-        formData.productCostPrice !== "" &&
-        formData.productCostPrice !== null &&
-        formData.productCostPrice !== undefined
-      ) {
-        updateDataInfo.product_cost_price = parseFloat(
-          formData.productCostPrice,
-        );
-      }
-
-      updateDataInfo.product_rate = 5;
-
-      // Update the product
       await updateProduct(updateDataInfo).unwrap();
-
-      // Close the dialog and tell the parent to refetch the current page
-      // in place, instead of doing a full window.location.reload(),
-      // which used to reset pagination and search state back to page 1.
-      setImagePreview(null);
       handleOpen(true);
     } catch (error) {
       console.error("Error submitting product:", error);
-      setErrorMessage("Failed to update product. Please try again.");
+      setErrorMessage(
+        error?.data?.message || "Failed to update product. Please try again.",
+      );
+    } finally {
+      setUploading(false);
     }
   };
 
+  const subcategories =
+    agriculturalData.find((c) => c.category === selectedCategory)
+      ?.subcategories ?? [];
+  const subsubcategories =
+    subcategories.find((s) => s.name === selectedSubcategory)
+      ?.subsubcategories ?? [];
+
+  const busy = isLoading || uploading;
+
   return (
-    <>
-      <Dialog
-        size="lg"
-        open={open}
-        handler={() => handleOpen(false)}
-        className="bg-transparent shadow-none"
-      >
-        <Card className="mx-auto w-full max-w-full">
-          <CardBody className="flex overflow-y-auto h-[30rem] flex-col gap-4">
-            <Typography variant="h4" color="blue-gray">
-              Update Product
+    <Dialog
+      size="lg"
+      open={open}
+      handler={() => handleOpen(false)}
+      className="bg-transparent shadow-none"
+    >
+      <Card className="mx-auto w-full max-w-full">
+        <CardBody className="flex overflow-y-auto h-[30rem] flex-col gap-4">
+          <Typography variant="h4" color="blue-gray">
+            Update Product
+          </Typography>
+
+          {loadingProduct && !product && (
+            <Typography variant="small" className="text-gray-600">
+              Loading product...
             </Typography>
+          )}
 
-            {errorMessage && (
-              <Typography variant="small" color="red">
-                {errorMessage}
-              </Typography>
-            )}
+          {errorMessage && (
+            <Typography variant="small" color="red">
+              {errorMessage}
+            </Typography>
+          )}
 
-            <div className="-mb-2 flex gap-3 w-full">
-              <div className="w-1/2">
-                <Typography variant="h6">Product Name</Typography>
-                <Input
-                  label="Name"
-                  size="lg"
-                  name="productName"
-                  value={formData.productName}
-                  onChange={handleChange}
-                />
-              </div>
-              <div className="w-1/2">
-                <Typography variant="h6">Brand Name</Typography>
-                <Input
-                  label="Brand Name"
-                  size="lg"
-                  name="productBrandName"
-                  value={formData.productBrandName}
-                  onChange={handleChange}
-                />
-              </div>
-            </div>
-
-            <div className="-mb-2 flex gap-3 w-full">
-              <div className="w-1/3">
-                <Typography variant="h6">Product cost price</Typography>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    size="lg"
-                    className="py-[.65rem] px-4 ps-9 pe-16 block w-ful border-gray-400 border shadow-sm rounded-lg text-sm "
-                    placeholder="0.00"
-                    name="productCostPrice"
-                    value={formData.productCostPrice}
-                    onChange={handleChange}
-                  />
-                  <div className="absolute inset-y-0 start-0 flex items-center pointer-events-none z-20 ps-4">
-                    <span className="text-gray-500">&#8358;</span>
-                  </div>
-                  <div className="absolute inset-y-0 end-0 flex items-center pointer-events-none z-20 pe-4">
-                    <span className="text-gray-500">NGN</span>
-                  </div>
-                </div>
-              </div>
-              <div className="w-1/3">
-                <Typography variant="h6">Product Amount</Typography>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    size="lg"
-                    className="py-[.65rem] px-4 ps-9 pe-16 block w-ful border-gray-400 border shadow-sm rounded-lg text-sm "
-                    placeholder="0.00"
-                    name="productAmount"
-                    value={formData.productAmount}
-                    onChange={handleChange}
-                  />
-                  <div className="absolute inset-y-0 start-0 flex items-center pointer-events-none z-20 ps-4">
-                    <span className="text-gray-500">&#8358;</span>
-                  </div>
-                  <div className="absolute inset-y-0 end-0 flex items-center pointer-events-none z-20 pe-4">
-                    <span className="text-gray-500">NGN</span>
-                  </div>
-                </div>
-              </div>
-              <div className="w-full md:w-1/3">
-                <Typography variant="h6">Total Quantity</Typography>
-                <Input
-                  type="number"
-                  label="Quantity"
-                  size="lg"
-                  name="productQuantity"
-                  value={formData.productQuantity}
-                  onChange={handleChange}
-                />
-              </div>
-            </div>
-            <div className="-mb-2">
-              <Typography variant="h6">Product Image</Typography>
-              <label htmlFor="file-input-medium" className="sr-only">
-                Choose file
-              </label>
-              <input
-                type="file"
-                id="file-input-medium"
-                className="block w-full border border-gray-400 shadow-sm rounded-lg text-sm file:border-0
-                      file:bg-gray-100 file:me-4
-                      file:py-3 file:px-4
-                  "
-                name="productImage"
+          <div className="-mb-2 flex gap-3 w-full">
+            <div className="w-1/2">
+              <Typography variant="h6">Product Name</Typography>
+              <Input
+                label="Name"
+                size="lg"
+                name="productName"
+                value={formData.productName}
                 onChange={handleChange}
               />
-              {imagePreview && (
-                <img
-                  src={imagePreview}
-                  alt="New product preview"
-                  className="mt-2 h-24 w-24 object-cover rounded-lg border border-gray-300"
+            </div>
+            <div className="w-1/2">
+              <Typography variant="h6">Brand Name</Typography>
+              <Input
+                label="Brand Name"
+                size="lg"
+                name="productBrandName"
+                value={formData.productBrandName}
+                onChange={handleChange}
+              />
+            </div>
+          </div>
+
+          <div className="-mb-2 flex gap-3 w-full">
+            <div className="w-1/3">
+              <Typography variant="h6">Product cost price</Typography>
+              <div className="relative">
+                <Input
+                  type="number"
+                  size="lg"
+                  disabled={hasOptions}
+                  className="py-[.65rem] px-4 ps-9 pe-16 block w-ful border-gray-400 border shadow-sm rounded-lg text-sm"
+                  placeholder="0.00"
+                  name="productCostPrice"
+                  value={formData.productCostPrice}
+                  onChange={handleChange}
                 />
+                <div className="absolute inset-y-0 start-0 flex items-center pointer-events-none z-20 ps-4">
+                  <span className="text-gray-500">&#8358;</span>
+                </div>
+                <div className="absolute inset-y-0 end-0 flex items-center pointer-events-none z-20 pe-4">
+                  <span className="text-gray-500">NGN</span>
+                </div>
+              </div>
+            </div>
+            <div className="w-1/3">
+              <Typography variant="h6">Product Amount</Typography>
+              <div className="relative">
+                <Input
+                  type="number"
+                  size="lg"
+                  disabled={hasOptions}
+                  className="py-[.65rem] px-4 ps-9 pe-16 block w-ful border-gray-400 border shadow-sm rounded-lg text-sm"
+                  placeholder="0.00"
+                  name="productAmount"
+                  value={formData.productAmount}
+                  onChange={handleChange}
+                />
+                <div className="absolute inset-y-0 start-0 flex items-center pointer-events-none z-20 ps-4">
+                  <span className="text-gray-500">&#8358;</span>
+                </div>
+                <div className="absolute inset-y-0 end-0 flex items-center pointer-events-none z-20 pe-4">
+                  <span className="text-gray-500">NGN</span>
+                </div>
+              </div>
+            </div>
+            <div className="w-full md:w-1/3">
+              <Typography variant="h6">Total Quantity</Typography>
+              <Input
+                type="number"
+                label="Quantity"
+                size="lg"
+                name="productQuantity"
+                value={formData.productQuantity}
+                onChange={handleChange}
+              />
+            </div>
+          </div>
+
+          <PriceOptionsEditor
+            options={priceOptions}
+            onChange={setPriceOptions}
+          />
+
+          {/* Main image: current one is shown; choose a file only to replace it */}
+          <div className="-mb-2">
+            <Typography variant="h6">Product Image</Typography>
+            <div className="mb-2 flex items-center gap-3">
+              {currentImage && (
+                <div>
+                  <img
+                    src={currentImage}
+                    alt="Current product"
+                    className="h-24 w-24 object-cover rounded-lg border border-gray-300"
+                  />
+                  <Typography variant="small" className="text-gray-600">
+                    Current
+                  </Typography>
+                </div>
+              )}
+              {imagePreview && (
+                <div>
+                  <img
+                    src={imagePreview}
+                    alt="New product preview"
+                    className="h-24 w-24 object-cover rounded-lg border-2 border-green-600"
+                  />
+                  <Typography variant="small" className="text-green-700">
+                    New
+                  </Typography>
+                </div>
               )}
             </div>
-            <div className="my-2 flex gap-3 w-full">
-              <div className="w-full md:w-1/3">
-                <Typography variant="h6">Add category</Typography>
-                <select
-                  className="w-full border border-gray-400 shadow-sm rounded-lg p-2"
-                  value={selectedCategory}
-                  onChange={(e) => handleSelectCategory(e.target.value)}
-                >
-                  <option value="">Select category</option>
-                  {agriculturalData.map((category) => (
-                    <option key={category.category} value={category.category}>
-                      {category.category}
-                      {category.isActive ? "" : " (hidden)"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="w-full md:w-1/3">
-                <Typography variant="h6">Choose subcategory</Typography>
-                <select
-                  className="w-full border border-gray-400 shadow-sm rounded-lg p-2"
-                  value={selectedSubcategory}
-                  onChange={(e) => handleSelectSubcategory(e.target.value)}
-                  disabled={!selectedCategory}
-                >
-                  <option value="">Select subcategory</option>
-                  {selectedCategory &&
-                    agriculturalData
-                      .find(
-                        (category) => category.category === selectedCategory,
-                      )
-                      ?.subcategories.map((subcategory) => (
-                        <option key={subcategory.name} value={subcategory.name}>
-                          {subcategory.name}
-                        </option>
-                      ))}
-                </select>
-              </div>
-              <div className="w-full md:w-1/3">
-                <Typography variant="h6">Add subsubcategory</Typography>
-                <select
-                  className="w-full border border-gray-400 shadow-sm rounded-lg p-2"
-                  value={selectedSubSubcategory}
-                  onChange={(e) => handleSelectSubSubcategory(e.target.value)}
-                  disabled={!selectedSubcategory}
-                >
-                  <option value="">Select subsubcategory</option>
-                  {selectedSubcategory &&
-                    agriculturalData
-                      .find(
-                        (category) => category.category === selectedCategory,
-                      )
-                      ?.subcategories.find(
-                        (subcategory) =>
-                          subcategory.name === selectedSubcategory,
-                      )
-                      ?.subsubcategories.map((subsubcategory) => (
-                        <option key={subsubcategory} value={subsubcategory}>
-                          {subsubcategory}
-                        </option>
-                      ))}
-                </select>
-              </div>
-            </div>
+            <label htmlFor="update-file-input-main" className="sr-only">
+              Choose file
+            </label>
+            <input
+              type="file"
+              id="update-file-input-main"
+              accept="image/*"
+              className="block w-full border border-gray-400 shadow-sm rounded-lg text-sm file:border-0 file:bg-gray-100 file:me-4 file:py-3 file:px-4"
+              name="productImage"
+              onChange={handleChange}
+            />
+            <Typography variant="small" className="text-gray-600">
+              Leave empty to keep the current image.
+            </Typography>
+          </div>
 
-            <div className="-mb-2 flex gap-3 w-full">
-              {[1, 2, 3].map((index) => (
-                <div key={index} className="w-full md:w-2/3">
-                  <Typography variant="h6">{`Alt Image${index}`}</Typography>
-                  <label
-                    htmlFor={`alt-file-input-${index}`}
-                    className="sr-only"
-                  >
-                    Choose file
-                  </label>
-                  <input
-                    type="file"
-                    id={`alt-file-input-${index}`}
-                    className="block w-full border border-gray-400 shadow-sm rounded-lg text-sm file:border-0
-                  file:bg-gray-100 file:me-4
-                  file:py-3 file:px-4
-                "
-                    name={`altImage${index}`}
-                    onChange={handleChange}
-                  />
+          <div className="my-2 flex gap-3 w-full">
+            <div className="w-full md:w-1/3">
+              <Typography variant="h6">Add category</Typography>
+              <select
+                className="w-full border border-gray-400 shadow-sm rounded-lg p-2"
+                value={selectedCategory}
+                onChange={(e) => handleSelectCategory(e.target.value)}
+              >
+                <option value="">Select category</option>
+                {agriculturalData.map((category) => (
+                  <option key={category.category} value={category.category}>
+                    {category.category}
+                    {category.isActive ? "" : " (hidden)"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-full md:w-1/3">
+              <Typography variant="h6">Choose subcategory</Typography>
+              <select
+                className="w-full border border-gray-400 shadow-sm rounded-lg p-2"
+                value={selectedSubcategory}
+                onChange={(e) => handleSelectSubcategory(e.target.value)}
+                disabled={!selectedCategory}
+              >
+                <option value="">Select subcategory</option>
+                {/* keep the saved value selectable even if it was renamed/removed */}
+                {selectedSubcategory &&
+                  !subcategories.some(
+                    (s) => s.name === selectedSubcategory,
+                  ) && (
+                    <option value={selectedSubcategory}>
+                      {selectedSubcategory}
+                    </option>
+                  )}
+                {subcategories.map((s) => (
+                  <option key={s.name} value={s.name}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-full md:w-1/3">
+              <Typography variant="h6">Add subsubcategory</Typography>
+              <select
+                className="w-full border border-gray-400 shadow-sm rounded-lg p-2"
+                value={selectedSubSubcategory}
+                onChange={(e) => setSelectedSubSubcategory(e.target.value)}
+                disabled={!selectedSubcategory}
+              >
+                <option value="">Select subsubcategory</option>
+                {selectedSubSubcategory &&
+                  !subsubcategories.includes(selectedSubSubcategory) && (
+                    <option value={selectedSubSubcategory}>
+                      {selectedSubSubcategory}
+                    </option>
+                  )}
+                {subsubcategories.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Alt images: each slot keeps its saved image unless replaced */}
+          <div className="-mb-2 flex gap-3 w-full">
+            {ALT_SLOTS.map((index) => (
+              <div key={index} className="w-full md:w-2/3">
+                <Typography variant="h6">{`Alt Image${index}`}</Typography>
+                <div className="mb-2 flex items-center gap-2">
+                  {currentAltImages[index - 1] && (
+                    <img
+                      src={currentAltImages[index - 1]}
+                      alt={`Current alt ${index}`}
+                      className="h-16 w-16 object-cover rounded-lg border border-gray-300"
+                    />
+                  )}
+                  {altPreviews[index - 1] && (
+                    <img
+                      src={altPreviews[index - 1]}
+                      alt={`New alt ${index}`}
+                      className="h-16 w-16 object-cover rounded-lg border-2 border-green-600"
+                    />
+                  )}
                 </div>
-              ))}
-            </div>
-            <div>
-              <Typography variant="h6">Add description </Typography>
-              <div className="w-full max-w-3xl mx-auto mt-6 mb-20">
-                <TextEditorReact handleEditorChange={handleEditorChange} />
+                <label
+                  htmlFor={`update-alt-file-input-${index}`}
+                  className="sr-only"
+                >
+                  Choose file
+                </label>
+                <input
+                  type="file"
+                  id={`update-alt-file-input-${index}`}
+                  accept="image/*"
+                  className="block w-full border border-gray-400 shadow-sm rounded-lg text-sm file:border-0 file:bg-gray-100 file:me-4 file:py-3 file:px-4"
+                  name={`altImage${index}`}
+                  onChange={handleChange}
+                />
               </div>
+            ))}
+          </div>
+
+          <div>
+            <Typography variant="h6">Add description </Typography>
+            <div className="w-full max-w-3xl mx-auto mt-6 mb-20">
+              {/* key remounts the editor per product so it reloads the text */}
+              <TextEditorReact
+                key={productId ?? "none"}
+                initialHtml={initialDescription}
+                handleEditorChange={handleEditorChange}
+              />
             </div>
-          </CardBody>
-          <Button
-            variant="gradient"
-            onClick={handleSubmit}
-            fullWidth
-            disabled={isLoading}
-          >
-            {isLoading ? "Updating..." : "Update Product"}
-          </Button>
-        </Card>
-      </Dialog>
-    </>
+          </div>
+        </CardBody>
+        <Button
+          variant="gradient"
+          onClick={handleSubmit}
+          fullWidth
+          disabled={busy || loadingProduct}
+        >
+          {busy ? "Updating..." : "Update Product"}
+        </Button>
+      </Card>
+    </Dialog>
   );
 }

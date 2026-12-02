@@ -13,6 +13,7 @@ import {
   PhotoIcon as AdvertsSolid,
   Squares2X2Icon as CategoriesSolid,
   ListBulletIcon as IngredientsSolid,
+  GiftIcon as ReferralsSolid,
 } from "@heroicons/react/24/solid";
 import {
   PresentationChartBarIcon as DashboardOutline,
@@ -26,6 +27,7 @@ import {
   ArrowRightOnRectangleIcon,
   Squares2X2Icon as CategoriesOutline,
   ListBulletIcon as IngredientsOutline,
+  GiftIcon as ReferralsOutline,
 } from "@heroicons/react/24/outline";
 import { adminApi, useLogoutAdminMutation } from "../../../services/api";
 import { clearUser } from "../../../redux/user";
@@ -60,6 +62,12 @@ const menuItems = [
     path: "/order",
     icon: OrdersOutline,
     activeIcon: OrdersSolid,
+  },
+  {
+    label: "Referrals",
+    path: "/referrals",
+    icon: ReferralsOutline,
+    activeIcon: ReferralsSolid,
   },
   {
     label: "Newsletter",

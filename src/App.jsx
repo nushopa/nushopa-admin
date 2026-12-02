@@ -12,6 +12,7 @@ import OTPVerification from "./pages/auth/otpVerification";
 import Order from "./pages/order";
 import OrderDetails from "./pages/orderDetails";
 import Newsletter from "./pages/newsletter";
+import Referrals from "./pages/referrals";
 import Marketplace from "./pages/marketplace";
 import Dashboard from "./pages/dashboard";
 import Distributors from "./pages/distributors";
@@ -44,6 +45,7 @@ function App() {
               <Route path="/order" element={<Order />} />
               <Route path="/order/:orderID" element={<OrderDetails />} />
               <Route path="/newsletter" element={<Newsletter />} />
+              <Route path="/referrals" element={<Referrals />} />
               <Route path="/marketplace" element={<Marketplace />} />
               <Route path="/distributors" element={<Distributors />} />
               <Route path="/driver" element={<Driver />} />
