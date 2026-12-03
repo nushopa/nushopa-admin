@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   useLoginAdminMutation,
   useLogoutAdminMutation,
@@ -17,6 +17,7 @@ const UserSignIn = () => {
   const [loginUser, { isLoading }] = useLoginAdminMutation();
   const [logoutUser] = useLogoutAdminMutation();
   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useDispatch();
 
   const handleChange = (e) => {
@@ -58,7 +59,12 @@ const UserSignIn = () => {
 
     dispatch(addUser(user));
     toast.success("Logged in successfully");
-    navigate("/");
+    const from = location.state?.from;
+    const target =
+      typeof from === "string" && from.startsWith("/") && !from.startsWith("//")
+        ? from
+        : "/";
+    navigate(target, { replace: true });
   };
 
   return (

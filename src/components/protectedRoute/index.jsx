@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Outlet, Navigate } from "react-router-dom";
+import { Outlet, Navigate, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { useGetProfileQuery } from "../../services/api";
 import { addUser } from "../../redux/user";
@@ -7,6 +7,7 @@ import { Loader } from "../common/loaders/index";
 const ADMIN_ROLE = 5000;
 
 function ProtectedRoute() {
+  const location = useLocation();
   const dispatch = useDispatch();
   const { data, isLoading, isFetching, isError } = useGetProfileQuery(
     undefined,
@@ -26,7 +27,15 @@ function ProtectedRoute() {
   // redirecting on that stale error forces a second login.
   if (isLoading || isFetching) return <Loader />;
   if (isError || !user || Number(user.role) !== ADMIN_ROLE) {
-    return <Navigate to="/sign-in" replace />;
+    return (
+      <Navigate
+        to="/sign-in"
+        replace
+        state={{
+          from: `${location.pathname}${location.search}${location.hash}`,
+        }}
+      />
+    );
   }
   return <Outlet />;
 }
