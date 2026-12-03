@@ -8,18 +8,24 @@ const ADMIN_ROLE = 5000;
 
 function ProtectedRoute() {
   const dispatch = useDispatch();
-  const { data, isLoading, isError } = useGetProfileQuery(undefined, {
-    refetchOnMountOrArgChange: true,
-  });
+  const { data, isLoading, isFetching, isError } = useGetProfileQuery(
+    undefined,
+    {
+      refetchOnMountOrArgChange: true,
+    },
+  );
   const user = data?.customer;
 
   // keep redux in sync so the rest of the app (navbar etc.) still has the user
   useEffect(() => {
-    if (user?.role === ADMIN_ROLE) dispatch(addUser(user));
+    if (Number(user?.role) === ADMIN_ROLE) dispatch(addUser(user));
   }, [user, dispatch]);
 
-  if (isLoading) return <Loader />;
-  if (isError || !user || user.role !== ADMIN_ROLE) {
+  // Keep the guard in a loading state during the post-login profile refetch.
+  // RTK Query can retain an earlier 401 while that new request is in flight;
+  // redirecting on that stale error forces a second login.
+  if (isLoading || isFetching) return <Loader />;
+  if (isError || !user || Number(user.role) !== ADMIN_ROLE) {
     return <Navigate to="/sign-in" replace />;
   }
   return <Outlet />;

@@ -40,6 +40,7 @@ export const adminApi = createApi({
     // ---------- Auth / session ----------
     loginAdmin: builder.mutation({
       query: (data) => ({ url: "login", method: "POST", body: data }),
+      invalidatesTags: ["Admin"],
     }),
     createAdmin: builder.mutation({
       query: (data) => ({ url: "create", method: "POST", body: data }),
