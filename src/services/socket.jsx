@@ -1,13 +1,10 @@
 import { io } from "socket.io-client";
 
-// Same server as the REST API (VITE_BASE_URL). An optional VITE_SOCKET_URL
-// overrides it if the socket lives elsewhere.
-const URL = (
-  import.meta.env.VITE_SOCKET_URL ||
-  import.meta.env.VITE_BASE_URL ||
-  "http://localhost:3000"
-).replace(/\/+$/, "");
+// Without a named variable here, `URL` means the browser's built-in URL class,
+// which crashes socket.io at import time and leaves the page blank.
+const SOCKET_URL = import.meta.env.VITE_BASE_URL;
 
-// withCredentials lets the browser send the auth cookie on the handshake,
-// which is how the server knows this socket belongs to a signed-in admin.
-export const socket = io(URL, { withCredentials: true });
+export const socket = io(SOCKET_URL, {
+  withCredentials: true,
+  query: { portal: "admin" },
+});

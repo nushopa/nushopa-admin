@@ -10,18 +10,21 @@ import "./config/phantom.config.js";
 import CookieGate from "./components/cookies/CookieGate.jsx";
 import SessionLoader from "./components/cookies/SessionLoader.jsx";
 import { initializeAnalytics } from "./lib/analytics";
+import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 initializeAnalytics();
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <ThemeProvider>
-      <Provider store={store}>
-        <PersistGate loading={null} persistor={persistor}>
-          <CookieGate />
-          <SessionLoader>
-            <App />
-          </SessionLoader>
-        </PersistGate>
-      </Provider>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <Provider store={store}>
+          <PersistGate loading={null} persistor={persistor}>
+            <CookieGate />
+            <SessionLoader>
+              <App />
+            </SessionLoader>
+          </PersistGate>
+        </Provider>
+      </ThemeProvider>
+    </ErrorBoundary>
   </React.StrictMode>,
 );

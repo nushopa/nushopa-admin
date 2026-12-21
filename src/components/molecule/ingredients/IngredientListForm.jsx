@@ -3,15 +3,10 @@ import { toast } from "react-toastify";
 import {
   useCreateIngredientListMutation,
   useUpdateIngredientListMutation,
-  useGetProductsQuery,
 } from "../../../services/api";
-import ProductPicker from "./ProductPicker";
+import ProductPicker, { getCachedProduct } from "./ProductPicker";
 import { MAX_QTY } from "./format";
 
-/**
- * Modal to create a list (with its first items) or edit an existing list's
- * details. Items of an existing list are managed on the detail page.
- */
 export default function IngredientListForm({ list = null, onClose, onSaved }) {
   const editing = Boolean(list);
   const [createList, { isLoading: creating }] =
@@ -194,10 +189,9 @@ export default function IngredientListForm({ list = null, onClose, onSaved }) {
   );
 }
 
-// Shows the product's name by looking it up in the same cached product list.
+// Shows the product's name from the products the picker has already loaded.
 function ProductRow({ row, onRemove }) {
-  const { data } = useGetProductsQuery({ page: 1, limit: 1000 });
-  const product = (data?.products ?? []).find((p) => p._id === row.product_id);
+  const product = getCachedProduct(row.product_id);
   return (
     <li className="flex items-center justify-between rounded bg-gray-50 px-2 py-1 text-sm">
       <span>

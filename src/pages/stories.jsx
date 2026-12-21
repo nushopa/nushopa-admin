@@ -6,9 +6,14 @@ import {
   useDeleteStoryMutation,
   useGetStoriesQuery,
   useGetStoryQuery,
-  useGetIngredientListsQuery,
+  //useGetIngredientListsQuery,
+  useGetIngredientListQuery,
+  useCreateIngredientListMutation,
+  useUpdateIngredientListMutation,
   useUpdateStoryMutation,
 } from "../services/api";
+import StoryEditor from "../components/molecule/stories/StoryEditor";
+import StoryIngredients from "../components/molecule/stories/StoryIngredients";
 
 const blank = {
   title: "",
@@ -26,11 +31,13 @@ const fieldClass =
 
 export default function Stories() {
   const { data, isLoading, isError } = useGetStoriesQuery();
-  const { data: ingredientData, isLoading: ingredientListsLoading } =
-    useGetIngredientListsQuery();
   const [createStory, createState] = useCreateStoryMutation();
   const [updateStory, updateState] = useUpdateStoryMutation();
   const [deleteStory] = useDeleteStoryMutation();
+  const [createIngredientList] = useCreateIngredientListMutation();
+  const [updateIngredientList] = useUpdateIngredientListMutation();
+  const [ingredientRows, setIngredientRows] = useState([]);
+  const [rowsDirty, setRowsDirty] = useState(false);
   const [editId, setEditId] = useState(null);
   const { currentData: selectedData } = useGetStoryQuery(editId, {
     skip: !editId,
@@ -40,11 +47,33 @@ export default function Stories() {
   const [removeImages, setRemoveImages] = useState(false);
   const [imageKey, setImageKey] = useState(0);
   const stories = data?.stories || [];
-  const allIngredientLists = ingredientData?.lists || [];
-  const ingredientLists = allIngredientLists.filter((list) => list.is_active);
-  const inactiveSelectedList = allIngredientLists.find(
-    (list) => !list.is_active && list._id === form.ingredientListId,
-  );
+  const { data: attachedData, isFetching: attachedLoading } =
+    useGetIngredientListQuery(form.ingredientListId, {
+      skip: !form.ingredientListId,
+    });
+  const attachedList = attachedData?.list;
+
+  // Show the products of the attached list so they can be edited here.
+  useEffect(() => {
+    if (rowsDirty) return;
+    if (!form.ingredientListId) {
+      setIngredientRows([]);
+      return;
+    }
+    if (attachedList && attachedList._id === form.ingredientListId) {
+      setIngredientRows(
+        attachedList.items
+          .filter((item) => item.product)
+          .map((item) => ({
+            product_id: String(item.product._id),
+            quantity: item.quantity,
+            name: item.product.product_name,
+            price: item.product.product_price,
+          })),
+      );
+    }
+  }, [attachedList, form.ingredientListId, rowsDirty]);
+
   const existingImages = useMemo(() => {
     const story = selectedData?.story;
     return story?.images?.length
@@ -78,6 +107,8 @@ export default function Stories() {
   const reset = () => {
     setEditId(null);
     setForm(blank);
+    setIngredientRows([]);
+    setRowsDirty(false);
     setFiles([]);
     setRemoveImages(false);
     setImageKey((key) => key + 1);
@@ -86,8 +117,36 @@ export default function Stories() {
   const submit = async (event) => {
     event.preventDefault();
     if (files.length > 3) return toast.error("Choose no more than 3 images.");
+    let ingredientListId = form.ingredientListId;
+    try {
+      if (rowsDirty) {
+        const items = ingredientRows.map(({ product_id, quantity }) => ({
+          product_id,
+          quantity,
+        }));
+        if (items.length === 0) {
+          ingredientListId = ""; // everything removed: detach the list
+        } else if (ingredientListId) {
+          await updateIngredientList({ id: ingredientListId, items }).unwrap();
+        } else {
+          const created = await createIngredientList({
+            name: `${form.title.trim()} - ingredients`.slice(0, 100),
+            is_active: true,
+            items,
+          }).unwrap();
+          ingredientListId = created.list._id;
+        }
+      }
+    } catch (error) {
+      toast.error(
+        error?.data?.message || "Could not save the story's ingredients.",
+      );
+      return;
+    }
     const body = new FormData();
-    Object.entries(form).forEach(([key, value]) => body.append(key, value));
+    Object.entries({ ...form, ingredientListId }).forEach(([key, value]) =>
+      body.append(key, value),
+    );
     files.forEach((file) => body.append("images", file));
     if (removeImages) body.append("removeImages", "true");
     try {
@@ -105,6 +164,8 @@ export default function Stories() {
   const edit = (story) => {
     setEditId(story._id);
     setForm(blank);
+    setIngredientRows([]);
+    setRowsDirty(false);
     setFiles([]);
     setRemoveImages(false);
   };
@@ -177,19 +238,14 @@ export default function Stories() {
                 onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
               />
             </label>
-            <label className="block text-sm font-medium">
-              Story content{" "}
-              <span className="font-normal text-gray-500">
-                (Markdown supported)
-              </span>
-              <textarea
-                required
-                rows={12}
-                className={`${fieldClass} mt-1 font-mono`}
+            <div className="block text-sm font-medium">
+              Story content
+              <StoryEditor
+                className="mt-1"
                 value={form.content}
-                onChange={(e) => setForm({ ...form, content: e.target.value })}
+                onChange={(content) => setForm({ ...form, content })}
               />
-            </label>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-medium">
                 Tags, comma separated
@@ -210,33 +266,17 @@ export default function Stories() {
                 />
               </label>
             </div>
-            <label className="block text-sm font-medium">
-              Shop this story&apos;s ingredients
-              <select
-                className={`${fieldClass} mt-1`}
-                value={form.ingredientListId}
-                onChange={(e) =>
-                  setForm({ ...form, ingredientListId: e.target.value })
-                }
-              >
-                <option value="">No shopping list attached</option>
-                {ingredientLists.map((list) => (
-                  <option key={list._id} value={list._id}>
-                    {list.name} · {list.item_count} items
-                  </option>
-                ))}
-                {inactiveSelectedList && (
-                  <option value={inactiveSelectedList._id} disabled>
-                    {inactiveSelectedList.name} · inactive (kept on this story)
-                  </option>
-                )}
-              </select>
-              <span className="mt-1 block text-xs font-normal text-gray-500">
-                {ingredientListsLoading
-                  ? "Loading store lists…"
-                  : "Choose an active product list from the Ingredients section. Readers can add the list to their cart from this story."}
-              </span>
-            </label>
+            <StoryIngredients
+              rows={ingredientRows}
+              loading={
+                Boolean(form.ingredientListId) && attachedLoading && !rowsDirty
+              }
+              attachedListName={attachedList?.name || ""}
+              onChange={(rows) => {
+                setRowsDirty(true);
+                setIngredientRows(rows);
+              }}
+            />
             <div className="rounded-lg border border-dashed p-4">
               <label className="block text-sm font-medium">
                 Story images{" "}

@@ -2,12 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useGetProductsQuery } from "../../../services/api";
 import { naira } from "./format";
 
-/**
- * Search box over the products already in the store. Ingredient lists are
- * built only from these, so there is no free-text entry: type to filter, then
- * pick a product. `value` is the chosen product id ("" when nothing is picked).
- * `excludeIds` hides products already in the list.
- */
+const productCache = new Map();
+export const getCachedProduct = (id) => productCache.get(String(id)) || null;
+
+const useDebounced = (value, ms = 300) => {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return debounced;
+};
+
 export default function ProductPicker({
   value,
   onChange,
@@ -15,45 +21,30 @@ export default function ProductPicker({
   disabled = false,
   id,
 }) {
-  const { data, isLoading, isError } = useGetProductsQuery({
-    page: 1,
-    limit: 1000,
-  });
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  const search = useDebounced(query.trim());
 
-  const allProducts = useMemo(() => data?.products ?? [], [data]);
-  const selected = allProducts.find((p) => p._id === value) || null;
+  const { data, isFetching, isError, refetch } = useGetProductsQuery({
+    page: 1,
+    limit: 30,
+    search,
+  });
+
+  const results = useMemo(() => data?.products ?? [], [data]);
+  useEffect(() => {
+    results.forEach((p) => productCache.set(String(p._id), p));
+  }, [results]);
+
+  const selected = value ? getCachedProduct(value) : null;
 
   const matches = useMemo(() => {
     const excluded = new Set(excludeIds.map(String));
-    const q = query.trim().toLowerCase();
-    return allProducts
-      .filter((p) => !excluded.has(String(p._id)))
-      .filter(
-        (p) =>
-          !q ||
-          [
-            p.product_name,
-            p.product_cat,
-            p.product_brand_name,
-            p.product_sub_cat,
-          ].some((field) =>
-            String(field || "")
-              .toLowerCase()
-              .includes(q),
-          ),
-      )
-      .slice()
-      .sort((a, b) =>
-        String(a.product_name).localeCompare(String(b.product_name)),
-      )
-      .slice(0, 50);
+    return results.filter((p) => !excluded.has(String(p._id)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allProducts, query, excludeIds.join(",")]);
+  }, [results, excludeIds.join(",")]);
 
-  // Close when clicking elsewhere.
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => {
@@ -65,13 +56,14 @@ export default function ProductPicker({
   }, [open]);
 
   const pick = (product) => {
-    onChange(product._id);
+    productCache.set(String(product._id), product);
+    onChange(product._id, product);
     setQuery("");
     setOpen(false);
   };
 
   const clear = () => {
-    onChange("");
+    onChange("", null);
     setQuery("");
   };
 
@@ -107,10 +99,8 @@ export default function ProductPicker({
           aria-autocomplete="list"
           autoComplete="off"
           value={query}
-          disabled={disabled || isLoading}
-          placeholder={
-            isLoading ? "Loading products…" : "Search products in the store…"
-          }
+          disabled={disabled}
+          placeholder="Search products in the store…"
           onFocus={() => setOpen(true)}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -132,7 +122,9 @@ export default function ProductPicker({
           role="listbox"
           className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg"
         >
-          {matches.length === 0 ? (
+          {isFetching && matches.length === 0 ? (
+            <li className="px-3 py-3 text-sm text-gray-500">Searching…</li>
+          ) : matches.length === 0 ? (
             <li className="px-3 py-3 text-sm text-gray-500">
               {query
                 ? "No product in the store matches that."
@@ -180,7 +172,10 @@ export default function ProductPicker({
 
       {isError && (
         <p className="mt-1 text-xs text-red-600">
-          Couldn&apos;t load products.
+          Couldn&apos;t load products.{" "}
+          <button type="button" onClick={refetch} className="underline">
+            Retry
+          </button>
         </p>
       )}
     </div>

@@ -1,14 +1,63 @@
-import { fetchBaseQuery, createApi } from "@reduxjs/toolkit/query/react";
+import { fetchBaseQuery, createApi, retry } from "@reduxjs/toolkit/query/react";
 import { clearUser } from "../redux/user";
+import { toast } from "react-toastify";
+
+export const PORTAL = "admin";
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_BASE_URL,
   credentials: "include",
+  prepareHeaders: (headers) => {
+    headers.set("X-Portal", PORTAL);
+    return headers;
+  },
 });
 
+const retryingBaseQuery = retry(
+  async (args, api, extraOptions) => {
+    const result = await rawBaseQuery(args, api, extraOptions);
+    const status = result.error?.status;
+    if (typeof status === "number" && status < 500) retry.fail(result.error);
+    return result;
+  },
+  {
+    maxRetries: 0,
+    backoff: (attempt) =>
+      new Promise((resolve) =>
+        setTimeout(resolve, Math.min(1500 * (attempt + 1), 8000)),
+      ),
+  },
+);
+
+// A 401 from these means wrong credentials, not "session ended".
+const AUTH_FLOW_ENDPOINTS = new Set([
+  "loginAdmin",
+  "createAdmin",
+  "verifyRegistrationOTP",
+  "resendRegistrationOTP",
+  "logoutAdmin",
+]);
+
 const baseQuery = async (args, api, extraOptions) => {
-  const result = await rawBaseQuery(args, api, extraOptions);
-  if (result.error?.status === 401) api.dispatch(clearUser());
+  const result = await retryingBaseQuery(args, api, extraOptions);
+
+  if (result.error?.status === 401 && !AUTH_FLOW_ENDPOINTS.has(api.endpoint)) {
+    if (api.endpoint === "getProfile") {
+      // The server itself says there is no valid session.
+      const wasSignedIn = api.getState().user?.isLoggedIn;
+      api.dispatch(clearUser());
+      if (wasSignedIn) {
+        toast.info("Your session has expired. Please sign in again.", {
+          toastId: "session-expired",
+        });
+      }
+    } else {
+      // Some other request was rejected: re-check the session instead of
+      // guessing. If it really ended, getProfile fails with 401 and
+      // <ProtectedRoute/> redirects to /sign-in.
+      api.dispatch(adminApi.util.invalidateTags(["Admin"]));
+    }
+  }
   return result;
 };
 
@@ -55,6 +104,8 @@ export const adminApi = createApi({
     getProfile: builder.query({
       query: () => "profile",
       providesTags: ["Admin"],
+      // Don't treat a sleeping/slow API as "logged out": retry for ~40s.
+      extraOptions: { maxRetries: 6 },
     }),
     logoutAdmin: builder.mutation({
       query: () => ({ url: "logout", method: "POST" }),
@@ -75,7 +126,13 @@ export const adminApi = createApi({
       providesTags: ["Product"],
     }),
     getProducts: builder.query({
-      query: (args) => ({ url: "product", params: paged(args) }),
+      query: (args) => ({
+        url: "product",
+        params: {
+          ...paged(args),
+          ...(args?.search ? { search: args.search } : {}),
+        },
+      }),
       providesTags: ["Product"],
     }),
     // Returns { totalProducts }
@@ -112,7 +169,7 @@ export const adminApi = createApi({
       query: (id) => ({ url: `product/${id}`, method: "DELETE" }),
       invalidatesTags: ["Product"],
     }),
-    getCategory: builder.query({ query: () => "cartegorie/get" }),
+    getCategory: builder.query({ query: () => "category/get" }),
 
     getAdminCategories: builder.query({
       query: () => "category/admin/all",

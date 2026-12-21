@@ -42,6 +42,7 @@ const UserSignIn = () => {
     const res = await loginUser({
       email: formData.email,
       password: formData.password,
+      role: ADMIN_ROLE,
     });
 
     if (res.error) {
