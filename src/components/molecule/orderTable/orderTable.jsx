@@ -13,11 +13,18 @@ import { AssignDistributorModal } from "./AssignDistributorModal";
 
 const EMPTY = [];
 const ITEMS_PER_PAGE = 5;
+const ORDER_TYPE_FILTERS = [
+  { value: "all", label: "All types" },
+  { value: "local", label: "Local" },
+  { value: "bulk", label: "Bulk" },
+  { value: "export", label: "Export" },
+];
 
 export function OrderTable() {
   const navigate = useNavigate();
 
   const [searchField, setSearchField] = useState("");
+  const [orderTypeFilter, setOrderTypeFilter] = useState("all");
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [isDropdownVisible, setDropdownVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -32,9 +39,15 @@ export function OrderTable() {
   const { data } = useGetOrdersQuery({
     page: currentPage,
     limit: ITEMS_PER_PAGE,
+    order_type: orderTypeFilter,
   });
   const orders = data?.orders ?? EMPTY;
   const totalPages = data?.totalPages || 1;
+
+  const handleOrderTypeFilter = (value) => {
+    setOrderTypeFilter(value);
+    setCurrentPage(1);
+  };
 
   const filteredDetails = useMemo(() => {
     const q = searchField.toLowerCase();
@@ -48,7 +61,7 @@ export function OrderTable() {
         o.customer_id?.last_name,
       ]
         .map((v) => String(v ?? "").toLowerCase())
-        .some((v) => v.includes(q))
+        .some((v) => v.includes(q)),
     );
   }, [orders, searchField]);
 
@@ -89,7 +102,25 @@ export function OrderTable() {
 
       <CardHeader floated={false} shadow={false} className="rounded-none">
         <div className="mb-4 flex flex-col justify-between gap-8 md:flex-row md:items-center">
-          <div>Order History</div>
+          <div>
+            <div>Order History</div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {ORDER_TYPE_FILTERS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => handleOrderTypeFilter(value)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    orderTypeFilter === value
+                      ? "border-mainGreen bg-mainGreen text-white"
+                      : "border-gray-300 bg-white text-gray-600 hover:border-mainGreen hover:text-mainGreen"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="w-full md:w-72">
             <Input
               type="text"

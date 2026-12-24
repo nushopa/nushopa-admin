@@ -25,7 +25,7 @@ const EMPTY = [];
 const ITEMS_PER_PAGE = 15;
 const SEARCH_FETCH_LIMIT = 1000;
 
-export function ProductTable() {
+export function ProductTable({ department = "all" }) {
   const [open, setOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState(null);
@@ -42,15 +42,15 @@ export function ProductTable() {
   // Mutations invalidate the "Product" tag, so the list refetches by itself.
   const { data, isFetching } = useGetProductsQuery(
     isSearching
-      ? { page: 1, limit: SEARCH_FETCH_LIMIT }
-      : { page: currentPage, limit: ITEMS_PER_PAGE },
+      ? { page: 1, limit: SEARCH_FETCH_LIMIT, department }
+      : { page: currentPage, limit: ITEMS_PER_PAGE, department },
   );
   const products = data?.products ?? EMPTY;
   const serverTotalPages = data?.totalPages || 1;
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchField]);
+  }, [searchField, department]);
 
   const filtered = useMemo(() => {
     if (!isSearching) return products;
@@ -145,7 +145,11 @@ export function ProductTable() {
         totalItems={totalPages}
         onPageChange={setCurrentPage}
       />
-      <AddProductForm open={open} handleOpen={() => setOpen((c) => !c)} />
+      <AddProductForm
+        open={open}
+        handleOpen={() => setOpen((c) => !c)}
+        defaultDepartment={department === "all" ? undefined : department}
+      />
       <UpdateProductForm
         open={updateOpen}
         handleOpen={() => {

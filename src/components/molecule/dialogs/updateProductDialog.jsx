@@ -6,9 +6,10 @@ import {
   Typography,
   Input,
 } from "@material-tailwind/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useGetAdminCategoriesQuery,
+  useGetDepartmentsQuery,
   useSingleProductQuery,
   useUpdateProductMutation,
 } from "../../../services/api";
@@ -26,16 +27,26 @@ const ALT_SLOTS = [1, 2, 3];
 const EMPTY_FORM = {
   productName: "",
   productBrandName: "",
+  vendorName: "",
+  vendorLocation: "",
   productAmount: "",
   productCostPrice: "",
   productImage: null,
   productQuantity: "",
+  productWeightKg: "",
   altImages: [], // newly chosen files, by slot
 };
 
 export function UpdateProductForm({ handleOpen, open, productId }) {
-  const { data: categoryData } = useGetAdminCategoriesQuery();
-  const agriculturalData = categoryData?.agriculturalCategories ?? [];
+  const {
+    data: departmentData,
+    isLoading: departmentsLoading,
+    isError: departmentsError,
+  } = useGetDepartmentsQuery();
+  const departments = useMemo(
+    () => departmentData?.departments ?? [],
+    [departmentData],
+  );
 
   // Load the product through RTK Query (GET product/:id, the same route the
   // product page uses). Re-fetch every time the dialog opens so the form
@@ -47,9 +58,51 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
     });
   const product = productData?.product;
 
+  const [selectedDepartment, setSelectedDepartment] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [selectedSubSubcategory, setSelectedSubSubcategory] = useState("");
+
+  // The product's saved department, once departments are loaded.
+  const originalDepartmentSlug = useMemo(() => {
+    if (!product?.departmentId) return "";
+    const id = String(product.departmentId);
+    return (
+      departments.find((department) => String(department._id) === id)?.slug ??
+      ""
+    );
+  }, [product?.departmentId, departments]);
+
+  // Point the picker at the product's own department (or the default one).
+  useEffect(() => {
+    if (!product) return;
+    if (departmentsLoading || departmentsError) return;
+    if (departments.length === 0) {
+      setSelectedDepartment("");
+      return;
+    }
+    const fallback =
+      departments.find((department) => department.status === "live") ??
+      departments[0];
+    setSelectedDepartment(originalDepartmentSlug || fallback.slug);
+  }, [
+    product,
+    departments,
+    departmentsLoading,
+    departmentsError,
+    originalDepartmentSlug,
+  ]);
+
+  const waitingForDepartment =
+    departmentsLoading || (departments.length > 0 && !selectedDepartment);
+  const { data: categoryData } = useGetAdminCategoriesQuery(
+    selectedDepartment || undefined,
+    { skip: waitingForDepartment },
+  );
+  const agriculturalData = useMemo(
+    () => categoryData?.agriculturalCategories ?? [],
+    [categoryData],
+  );
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [priceOptions, setPriceOptions] = useState([]);
   const [addImage] = useAddImageMutation();
@@ -81,9 +134,13 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
     setFormData({
       productName: product.product_name ?? "",
       productBrandName: product.product_brand_name ?? "",
+      vendorName: product.vendor_name ?? "",
+      vendorLocation: product.vendor_location ?? "",
       productAmount: product.product_price ?? "",
       productCostPrice: product.product_cost_price ?? "",
       productQuantity: product.product_total ?? "",
+      productWeightKg:
+        product.weight_kg != null ? String(product.weight_kg) : "",
       productImage: null,
       altImages: [],
     });
@@ -94,6 +151,7 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
         cost_price: String(o.cost_price),
         price: String(o.price),
         units: o.units ?? 1,
+        weight_kg: o.weight_kg != null ? String(o.weight_kg) : "",
       })),
     );
     setCurrentImage(product.product_image ?? "");
@@ -114,6 +172,7 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
       setCurrentAltImages([]);
       setImagePreview(null);
       setAltPreviews([]);
+      setSelectedDepartment("");
       setSelectedCategory("");
       setSelectedSubcategory("");
       setSelectedSubSubcategory("");
@@ -159,6 +218,13 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
     setSelectedSubSubcategory("");
   };
 
+  const handleSelectDepartment = (slug) => {
+    setSelectedDepartment(slug);
+    setSelectedCategory("");
+    setSelectedSubcategory("");
+    setSelectedSubSubcategory("");
+  };
+
   const handleSelectSubcategory = (v) => {
     setSelectedSubcategory(v);
     setSelectedSubSubcategory("");
@@ -169,6 +235,16 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
   const handleSubmit = async () => {
     setErrorMessage("");
     try {
+      const weightText = String(formData.productWeightKg ?? "").trim();
+      const productWeight = weightText === "" ? null : parseFloat(weightText);
+      if (
+        productWeight !== null &&
+        (isNaN(productWeight) || productWeight < 0)
+      ) {
+        setErrorMessage("Enter a valid non-negative product weight in kg.");
+        return;
+      }
+
       // Validate first so nothing is uploaded on a bad form.
       const { options, error: optionsError } = cleanPriceOptions(priceOptions);
       if (optionsError) {
@@ -183,6 +259,16 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
           setErrorMessage("Product amount must be greater than cost price.");
           return;
         }
+      }
+
+      if (
+        selectedDepartment &&
+        originalDepartmentSlug &&
+        selectedDepartment !== originalDepartmentSlug &&
+        !selectedCategory
+      ) {
+        setErrorMessage("Choose a category for the new department.");
+        return;
       }
 
       setUploading(true);
@@ -215,6 +301,7 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
         id: productId,
         alt_image: finalAlt.filter(Boolean),
         price_options: options, // [] removes all options; _id keeps carts/orders linked
+        weight_kg: productWeight,
       };
 
       if (!isBlank(formData.productName)) {
@@ -223,10 +310,14 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
       if (!isBlank(formData.productBrandName)) {
         updateDataInfo.product_brand_name = formData.productBrandName;
       }
+      // Optional, but always sent so the admin can clear it too.
+      updateDataInfo.vendor_name = (formData.vendorName ?? "").trim();
+      updateDataInfo.vendor_location = (formData.vendorLocation ?? "").trim();
       if (mainImageUrl) updateDataInfo.product_image = mainImageUrl;
       if (!isBlank(formData.productQuantity)) {
         updateDataInfo.product_total = parseInt(formData.productQuantity, 10);
       }
+      if (selectedDepartment) updateDataInfo.department = selectedDepartment;
       if (selectedCategory) updateDataInfo.product_cat = selectedCategory;
       if (selectedSubcategory) {
         updateDataInfo.product_sub_cat = selectedSubcategory;
@@ -320,6 +411,39 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
           </div>
 
           <div className="-mb-2 flex gap-3 w-full">
+            <div className="w-1/2">
+              <Typography variant="h6">
+                Vendor Name{" "}
+                <span className="text-sm font-normal text-gray-500">
+                  (optional)
+                </span>
+              </Typography>
+              <Input
+                label="Vendor Name"
+                size="lg"
+                name="vendorName"
+                value={formData.vendorName}
+                onChange={handleChange}
+              />
+            </div>
+            <div className="w-1/2">
+              <Typography variant="h6">
+                Vendor Location{" "}
+                <span className="text-sm font-normal text-gray-500">
+                  (optional)
+                </span>
+              </Typography>
+              <Input
+                label="Vendor Location"
+                size="lg"
+                name="vendorLocation"
+                value={formData.vendorLocation}
+                onChange={handleChange}
+              />
+            </div>
+          </div>
+
+          <div className="-mb-2 flex gap-3 w-full">
             <div className="w-1/3">
               <Typography variant="h6">Product cost price</Typography>
               <div className="relative">
@@ -375,6 +499,25 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
             </div>
           </div>
 
+          <div className="-mb-2 w-full md:w-1/3">
+            <Typography variant="h6">
+              Weight (kg){" "}
+              <span className="text-sm font-normal text-gray-500">
+                (optional, for export shipping)
+              </span>
+            </Typography>
+            <Input
+              type="number"
+              min="0"
+              step="0.1"
+              label="Weight kg"
+              size="lg"
+              name="productWeightKg"
+              value={formData.productWeightKg}
+              onChange={handleChange}
+            />
+          </div>
+
           <PriceOptionsEditor
             options={priceOptions}
             onChange={setPriceOptions}
@@ -426,14 +569,41 @@ export function UpdateProductForm({ handleOpen, open, productId }) {
           </div>
 
           <div className="my-2 flex gap-3 w-full">
+            {departments.length > 0 && (
+              <div className="w-full md:w-1/3">
+                <Typography variant="h6">Department</Typography>
+                <select
+                  className="w-full border border-gray-400 shadow-sm rounded-lg p-2"
+                  value={selectedDepartment}
+                  onChange={(e) => handleSelectDepartment(e.target.value)}
+                >
+                  {departments.map((department) => (
+                    <option key={department._id} value={department.slug}>
+                      {department.name}
+                      {department.status !== "live"
+                        ? ` (${department.status})`
+                        : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="w-full md:w-1/3">
               <Typography variant="h6">Add category</Typography>
               <select
                 className="w-full border border-gray-400 shadow-sm rounded-lg p-2"
                 value={selectedCategory}
                 onChange={(e) => handleSelectCategory(e.target.value)}
+                disabled={waitingForDepartment}
               >
                 <option value="">Select category</option>
+                {/* keep the saved value selectable even if it was renamed/removed */}
+                {selectedCategory &&
+                  !agriculturalData.some(
+                    (category) => category.category === selectedCategory,
+                  ) && (
+                    <option value={selectedCategory}>{selectedCategory}</option>
+                  )}
                 {agriculturalData.map((category) => (
                   <option key={category.category} value={category.category}>
                     {category.category}

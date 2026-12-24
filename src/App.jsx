@@ -1,4 +1,9 @@
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 
 import Landing from "./pages/landing";
 import UserSignIn from "./pages/auth/userSignIn";
@@ -23,7 +28,7 @@ import Support from "./pages/support";
 import NotificationPage from "./pages/notification";
 import { DistributorDetail } from "./components/molecule/distributorsTable/distributorsDetail";
 import GalleryPage from "./pages/GalleryPage";
-import Categories from "./pages/categories";
+import Departments from "./pages/departments";
 import Ingredients from "./pages/ingredients";
 import Stories from "./pages/stories";
 import IngredientDetail from "./pages/ingredientDetail";
@@ -57,7 +62,11 @@ function App() {
                 path="/distributor/:distributorId"
                 element={<DistributorDetail />}
               />
-              <Route path="/categories" element={<Categories />} />
+              <Route path="/departments" element={<Departments />} />
+              <Route
+                path="/categories"
+                element={<Navigate to="/departments" replace />}
+              />
               <Route path="/chat/:distributorId" element={<ChatApp />} />
               <Route path="/gallery" element={<GalleryPage />} />
               <Route path="/ingredients" element={<Ingredients />} />

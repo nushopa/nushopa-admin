@@ -1,4 +1,5 @@
 import { useParams, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import {
   Card,
   CardBody,
@@ -8,13 +9,24 @@ import {
 } from "@material-tailwind/react";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { AddCommasToNumber } from "../utils/utils";
-import { useGetOrderQuery } from "../services/api";
+import {
+  useGetOrderQuery,
+  useUpdateOrderClassificationMutation,
+} from "../services/api";
+
+const ORDER_TYPES = [
+  { value: "local", label: "Local" },
+  { value: "bulk", label: "Bulk" },
+  { value: "export", label: "Export" },
+];
 
 export default function OrderDetails() {
   const { orderID } = useParams();
   const navigate = useNavigate();
 
   const { data: orderData, isLoading, isError } = useGetOrderQuery(orderID);
+  const [updateClassification, { isLoading: isUpdatingType }] =
+    useUpdateOrderClassificationMutation();
 
   if (isLoading) {
     return (
@@ -55,7 +67,47 @@ export default function OrderDetails() {
     products,
     distributor_assigned,
     product_image,
+    order_type,
+    is_bulk,
+    country,
+    total_weight_kg,
+    subtotal: storedSubtotal,
+    service_fee,
   } = order;
+
+  const orderType = order_type || (is_bulk ? "bulk" : "local");
+  const isBulkOrder =
+    typeof is_bulk === "boolean" ? is_bulk : orderType === "bulk";
+  const orderCountry = country || address?.country || "NG";
+  const totalWeightKg =
+    total_weight_kg != null && Number.isFinite(Number(total_weight_kg))
+      ? Number(total_weight_kg)
+      : null;
+  const productList = products ?? [];
+  const computedSubtotal = productList.reduce((sum, item) => {
+    const qty = Number(item.product_quatity ?? item.product_quantity ?? 0) || 0;
+    const price = Number(item.unit_price ?? item.product_id?.price ?? 0) || 0;
+    return sum + qty * price;
+  }, 0);
+  const subtotal =
+    storedSubtotal != null && Number.isFinite(Number(storedSubtotal))
+      ? Number(storedSubtotal)
+      : computedSubtotal;
+  const deliveryFee = Number(order.delivery_fee) || 0;
+  const serviceFee =
+    service_fee != null && Number.isFinite(Number(service_fee))
+      ? Number(service_fee)
+      : Math.max((Number(amount_paid) || 0) - subtotal - deliveryFee, 0);
+
+  const handleOrderTypeChange = async (e) => {
+    const value = e.target.value;
+    try {
+      await updateClassification({ orderID: id, order_type: value }).unwrap();
+      toast.success("Order type updated.");
+    } catch (err) {
+      toast.error(err?.data?.message || "Could not update order type.");
+    }
+  };
 
   const customerName =
     `${customer_id?.first_name ?? ""} ${customer_id?.last_name ?? ""}`.trim();
@@ -89,6 +141,13 @@ export default function OrderDetails() {
         </button>
         <h1 className="text-lg font-medium">Order #{id}</h1>
         <Chip value={status} color={statusColor} size="sm" />
+        {orderType === "export" && (
+          <Chip value="Export" color="purple" size="sm" />
+        )}
+        {orderType === "bulk" && <Chip value="Bulk" color="amber" size="sm" />}
+        {isBulkOrder && orderType === "export" && (
+          <Chip value="Bulk" color="amber" size="sm" />
+        )}
       </div>
 
       {/* Top grid: customer + order info */}
@@ -148,6 +207,29 @@ export default function OrderDetails() {
             <div className="space-y-1 text-sm">
               <Row label="Order ID" value={`#${id}`} bold />
               <Row label="Date" value={formattedDate} />
+              <div className="flex items-center justify-between py-1">
+                <span className="text-gray-500">Order type</span>
+                <select
+                  value={orderType}
+                  onChange={handleOrderTypeChange}
+                  disabled={isUpdatingType}
+                  aria-label="Order type"
+                  className="rounded border border-gray-300 bg-white px-2 py-0.5 text-sm font-medium text-gray-800 disabled:opacity-60"
+                >
+                  {ORDER_TYPES.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Row label="Country" value={orderCountry} />
+              {totalWeightKg != null && (
+                <Row
+                  label="Total weight"
+                  value={`${totalWeightKg.toLocaleString()} kg`}
+                />
+              )}
               <Row
                 label="Delivery method"
                 value={
@@ -156,8 +238,13 @@ export default function OrderDetails() {
                     : "Standard delivery"
                 }
               />
+              <Row label="Subtotal" value={`₦${AddCommasToNumber(subtotal)}`} />
               <Row
-                label="Delivery fee"
+                label="Service fee"
+                value={`₦${AddCommasToNumber(serviceFee)}`}
+              />
+              <Row
+                label={orderType === "export" ? "Shipping fee" : "Delivery fee"}
                 value={
                   order.delivery_fee == null
                     ? "—"

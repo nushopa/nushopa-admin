@@ -123,8 +123,10 @@ function EditModal({ category, onClose }) {
   );
 }
 
-export function CategoryManager() {
-  const { data, isLoading, isError, refetch } = useGetAdminCategoriesQuery();
+export function CategoryManager({ department }) {
+  const departmentSlug = department?.slug;
+  const { data, isLoading, isError, refetch } =
+    useGetAdminCategoriesQuery(departmentSlug);
   const [addCategory, { isLoading: adding }] = useAddCategoryMutation();
   const [updateCategory] = useUpdateCategoryMutation();
   const [deleteCategory] = useDeleteCategoryMutation();
@@ -139,7 +141,10 @@ export function CategoryManager() {
     event.preventDefault();
     if (!newName.trim()) return;
     try {
-      await addCategory({ name: newName }).unwrap();
+      await addCategory({
+        name: newName,
+        ...(departmentSlug ? { department: departmentSlug } : {}),
+      }).unwrap();
       setNewName("");
       toast.success("Category added");
     } catch (error) {
@@ -185,9 +190,17 @@ export function CategoryManager() {
   return (
     <div className="px-4 pb-10 md:px-10">
       <p className="max-w-2xl text-sm text-gray-600">
-        These are the categories customers see in the shop. Switch a category
-        off to hide it without deleting it; hidden categories can’t be picked
-        for new products.
+        {department ? (
+          <>
+            Categories shown to customers browsing the{" "}
+            <span className="font-medium text-gray-900">{department.name}</span>{" "}
+            department. Each department keeps its own list.{" "}
+          </>
+        ) : (
+          <>These are the categories customers see in the shop. </>
+        )}
+        Switch a category off to hide it without deleting it; hidden categories
+        can’t be picked for new products.
       </p>
 
       <form onSubmit={handleAdd} className="mt-5 flex max-w-xl gap-3">

@@ -77,12 +77,15 @@ export const adminApi = createApi({
     "Order",
     "Notification",
     "PriceList",
+    "ShippingZone",
     "DeliveryProvider",
     "Contact",
     "Store",
     "Ingredient",
     "Referral",
     "Story",
+    "Category",
+    "Department",
   ],
   baseQuery,
   endpoints: (builder) => ({
@@ -118,11 +121,12 @@ export const adminApi = createApi({
     }),
     // Backend filters by `q` (product_cat), not `product_cat`
     relatedProducts: builder.query({
-      query: (productCat) => `product?q=${encodeURIComponent(productCat)}`,
+      query: (productCat) =>
+        `product?department=all&q=${encodeURIComponent(productCat)}`,
       providesTags: ["Product"],
     }),
     getProduct: builder.query({
-      query: () => "product",
+      query: () => "product?department=all",
       providesTags: ["Product"],
     }),
     getProducts: builder.query({
@@ -130,6 +134,7 @@ export const adminApi = createApi({
         url: "product",
         params: {
           ...paged(args),
+          department: args?.department || "all",
           ...(args?.search ? { search: args.search } : {}),
         },
       }),
@@ -172,7 +177,10 @@ export const adminApi = createApi({
     getCategory: builder.query({ query: () => "category/get" }),
 
     getAdminCategories: builder.query({
-      query: () => "category/admin/all",
+      query: (department) => ({
+        url: "category/admin/all",
+        params: department ? { department } : {},
+      }),
       providesTags: ["Category"],
     }),
     addCategory: builder.mutation({
@@ -192,10 +200,44 @@ export const adminApi = createApi({
       invalidatesTags: ["Category"],
     }),
 
+    // ---------- Departments ----------
+    getDepartments: builder.query({
+      query: () => "department/all",
+      providesTags: ["Department"],
+    }),
+    addDepartment: builder.mutation({
+      query: (data) => ({ url: "department", method: "POST", body: data }),
+      invalidatesTags: ["Department"],
+    }),
+    updateDepartment: builder.mutation({
+      query: ({ id, ...data }) => ({
+        url: `department/${id}`,
+        method: "PUT",
+        body: data,
+      }),
+      invalidatesTags: ["Department"],
+    }),
+
     // ---------- Orders ----------
     getOrders: builder.query({
-      query: (args) => ({ url: "order", params: paged(args) }),
+      query: (args) => ({
+        url: "order",
+        params: {
+          ...paged(args),
+          ...(args?.order_type && args.order_type !== "all"
+            ? { order_type: args.order_type }
+            : {}),
+        },
+      }),
       providesTags: ["Order"],
+    }),
+    updateOrderClassification: builder.mutation({
+      query: (data) => ({
+        url: "order/classification",
+        method: "PUT",
+        body: data,
+      }),
+      invalidatesTags: ["Order"],
     }),
     getOrder: builder.query({
       query: (orderID) => `order/${orderID}`,
@@ -392,6 +434,32 @@ export const adminApi = createApi({
     deleteCity: builder.mutation({
       query: (id) => ({ url: `pricelist/delete/${id}`, method: "DELETE" }),
       invalidatesTags: ["PriceList"],
+    }),
+
+    // ---------- Shipping countries (export shipping zones) ----------
+    getShippingZones: builder.query({
+      query: () => "shipping-zones/all",
+      providesTags: ["ShippingZone"],
+    }),
+    addShippingZone: builder.mutation({
+      query: (data) => ({
+        url: "shipping-zones/add",
+        method: "POST",
+        body: data,
+      }),
+      invalidatesTags: ["ShippingZone"],
+    }),
+    updateShippingZone: builder.mutation({
+      query: (data) => ({
+        url: "shipping-zones/edit",
+        method: "PUT",
+        body: data,
+      }),
+      invalidatesTags: ["ShippingZone"],
+    }),
+    deleteShippingZone: builder.mutation({
+      query: (id) => ({ url: `shipping-zones/delete/${id}`, method: "DELETE" }),
+      invalidatesTags: ["ShippingZone"],
     }),
     getFastDeliveryConfig: builder.query({
       query: () => "checkout/delivery-provider",
@@ -619,6 +687,7 @@ export const {
   useGetCategoryQuery,
   useGetOrdersQuery,
   useGetOrderQuery,
+  useUpdateOrderClassificationMutation,
   useGetTotalRevenueQuery,
   useGetTotalSoldQuery,
   useGetAssignedDriverQuery,
@@ -651,6 +720,10 @@ export const {
   useAddCityMutation,
   useUpdateCityMutation,
   useDeleteCityMutation,
+  useGetShippingZonesQuery,
+  useAddShippingZoneMutation,
+  useUpdateShippingZoneMutation,
+  useDeleteShippingZoneMutation,
   useGetFastDeliveryConfigQuery,
   useUpdateFastDeliveryConfigMutation,
   useGetNewsletterQuery,
@@ -688,4 +761,7 @@ export const {
   useAddCategoryMutation,
   useUpdateCategoryMutation,
   useDeleteCategoryMutation,
+  useGetDepartmentsQuery,
+  useAddDepartmentMutation,
+  useUpdateDepartmentMutation,
 } = adminApi;

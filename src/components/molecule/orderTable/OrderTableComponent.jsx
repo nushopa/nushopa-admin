@@ -1,4 +1,9 @@
-import {Typography,Tooltip,Chip,IconButton,} from "@material-tailwind/react";
+import {
+  Typography,
+  Tooltip,
+  Chip,
+  IconButton,
+} from "@material-tailwind/react";
 import { EllipsisVerticalIcon } from "@heroicons/react/24/solid";
 import { TruncateString } from "../../../lib/util/truncateString";
 import AddCommasToNumber from "../../../lib/util/addComma";
@@ -48,6 +53,8 @@ export function OrderTableComponent({
                   amount_paid,
                   status,
                   createdAt,
+                  order_type,
+                  is_bulk,
                 },
                 index,
               ) => {
@@ -99,6 +106,40 @@ export function OrderTableComponent({
                       >
                         #{orderID}
                       </Typography>
+                    </td>
+
+                    {/* Order type */}
+                    <td className={classes}>
+                      <div className="flex flex-wrap gap-1">
+                        {order_type === "export" ? (
+                          <Chip
+                            size="sm"
+                            value="Export"
+                            className="bg-purple-100 text-purple-800"
+                          />
+                        ) : order_type === "bulk" ? (
+                          <Chip
+                            size="sm"
+                            value="Bulk"
+                            className="bg-amber-100 text-amber-800"
+                          />
+                        ) : (
+                          <Typography
+                            variant="small"
+                            color="blue-gray"
+                            className="font-normal"
+                          >
+                            Local
+                          </Typography>
+                        )}
+                        {is_bulk && order_type === "export" && (
+                          <Chip
+                            size="sm"
+                            value="Bulk"
+                            className="bg-amber-100 text-amber-800"
+                          />
+                        )}
+                      </div>
                     </td>
 
                     {/* Date */}
@@ -154,7 +195,7 @@ export function OrderTableComponent({
                         <IconButton
                           variant="text"
                           onClick={() => onAssign?.(orderID)}
-                           disabled={status === "Delivered"}
+                          disabled={status === "Delivered"}
                         >
                           <img
                             src="https://res.cloudinary.com/phantom1245/image/upload/v1734545614/uploads/clarity_assign-user-solid_h6phai.svg"

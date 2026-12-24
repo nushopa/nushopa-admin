@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   useAddProductMutation,
   useGetAdminCategoriesQuery,
+  useGetDepartmentsQuery,
 } from "../../../services/api";
 import { useAddImageMutation } from "../../../services/cloudinary";
 import { TextEditorReact } from "../../editor";
@@ -23,14 +24,18 @@ import {
 const INITIAL_FORM_DATA = {
   productName: "",
   productBrandName: "",
+  vendorName: "",
+  vendorLocation: "",
   productAmount: 0,
   productCostPrice: 0,
   productImage: null,
   productQuantity: 1,
+  productWeightKg: "",
   altImages: [],
 };
 
-export function AddProductForm({ handleOpen, open }) {
+export function AddProductForm({ handleOpen, open, defaultDepartment }) {
+  const [selectedDepartment, setSelectedDepartment] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [selectedSubSubcategory, setSelectedSubSubcategory] = useState("");
@@ -44,10 +49,44 @@ export function AddProductForm({ handleOpen, open }) {
 
   const hasOptions = priceOptions.length > 0;
 
-  // Categories are managed by the admin (Categories page). New products can
-  // only go into categories that are currently visible in the shop.
+  const {
+    data: departmentData,
+    isLoading: departmentsLoading,
+    isError: departmentsError,
+  } = useGetDepartmentsQuery();
+  const departments = useMemo(
+    () => departmentData?.departments ?? [],
+    [departmentData],
+  );
+
+  // Default to the first live department (usually Groceries).
+  useEffect(() => {
+    if (departmentsLoading || departmentsError) return;
+    if (departments.length === 0 || selectedDepartment) return;
+    const first =
+      departments.find((department) => department.status === "live") ??
+      departments[0];
+    setSelectedDepartment(first.slug);
+  }, [departments, departmentsLoading, departmentsError, selectedDepartment]);
+
+  // Opened from a department tab: start in that department.
+  useEffect(() => {
+    if (!open || !defaultDepartment) return;
+    if (
+      departments.some((department) => department.slug === defaultDepartment)
+    ) {
+      setSelectedDepartment(defaultDepartment);
+    }
+  }, [open, defaultDepartment, departments]);
+
+  // Categories are managed by the admin (Departments / Categories pages).
+  // New products can only go into categories that are currently visible.
+  const waitingForDepartment =
+    departmentsLoading || (departments.length > 0 && !selectedDepartment);
   const { data: categoryData, isLoading: categoriesLoading } =
-    useGetAdminCategoriesQuery();
+    useGetAdminCategoriesQuery(selectedDepartment || undefined, {
+      skip: waitingForDepartment,
+    });
   const agriculturalData = useMemo(
     () =>
       (categoryData?.agriculturalCategories ?? []).filter(
@@ -58,10 +97,24 @@ export function AddProductForm({ handleOpen, open }) {
 
   // Default to the first category once the list arrives
   useEffect(() => {
-    if (agriculturalData.length > 0 && !selectedCategory) {
+    if (
+      agriculturalData.length > 0 &&
+      !agriculturalData.some(
+        (category) => category.category === selectedCategory,
+      )
+    ) {
       setSelectedCategory(agriculturalData[0].category);
+    } else if (agriculturalData.length === 0 && selectedCategory) {
+      setSelectedCategory("");
     }
   }, [agriculturalData, selectedCategory]);
+
+  const handleSelectDepartment = (slug) => {
+    setSelectedDepartment(slug);
+    setSelectedCategory("");
+    setSelectedSubcategory("");
+    setSelectedSubSubcategory("");
+  };
 
   const subcategories = useMemo(() => {
     const category = agriculturalData.find(
@@ -209,8 +262,15 @@ export function AddProductForm({ handleOpen, open }) {
       const postDataInfo = {
         product_name: formData.productName,
         product_brand_name: formData.productBrandName,
+        vendor_name: (formData.vendorName ?? "").trim(),
+        vendor_location: (formData.vendorLocation ?? "").trim(),
         product_image: mainImageUrl,
         product_total: parseInt(formData.productQuantity, 10),
+        ...(Number.isFinite(parseFloat(formData.productWeightKg)) &&
+        parseFloat(formData.productWeightKg) >= 0
+          ? { weight_kg: parseFloat(formData.productWeightKg) }
+          : {}),
+        department: selectedDepartment || undefined,
         product_cat: selectedCategory,
         product_sub_cat: selectedSubcategory,
         product_sub_sub_cat: selectedSubSubcategory,
@@ -281,6 +341,39 @@ export function AddProductForm({ handleOpen, open }) {
             </div>
 
             <div className="-mb-2 flex gap-3 w-full">
+              <div className="w-1/2">
+                <Typography variant="h6">
+                  Vendor Name{" "}
+                  <span className="text-sm font-normal text-gray-500">
+                    (optional)
+                  </span>
+                </Typography>
+                <Input
+                  label="Vendor Name"
+                  size="lg"
+                  name="vendorName"
+                  value={formData.vendorName}
+                  onChange={handleChange}
+                />
+              </div>
+              <div className="w-1/2">
+                <Typography variant="h6">
+                  Vendor Location{" "}
+                  <span className="text-sm font-normal text-gray-500">
+                    (optional)
+                  </span>
+                </Typography>
+                <Input
+                  label="Vendor Location"
+                  size="lg"
+                  name="vendorLocation"
+                  value={formData.vendorLocation}
+                  onChange={handleChange}
+                />
+              </div>
+            </div>
+
+            <div className="-mb-2 flex gap-3 w-full">
               <div className="w-1/3">
                 <Typography variant="h6">Product cost price</Typography>
                 <div className="relative">
@@ -336,6 +429,25 @@ export function AddProductForm({ handleOpen, open }) {
               </div>
             </div>
 
+            <div className="-mb-2 w-full md:w-1/3">
+              <Typography variant="h6">
+                Weight (kg){" "}
+                <span className="text-sm font-normal text-gray-500">
+                  (optional, for export shipping)
+                </span>
+              </Typography>
+              <Input
+                type="number"
+                min="0"
+                step="0.1"
+                label="Weight kg"
+                size="lg"
+                name="productWeightKg"
+                value={formData.productWeightKg}
+                onChange={handleChange}
+              />
+            </div>
+
             <PriceOptionsEditor
               options={priceOptions}
               onChange={setPriceOptions}
@@ -355,10 +467,32 @@ export function AddProductForm({ handleOpen, open }) {
               />
             </div>
 
+            {departments.length > 0 && (
+              <div className="-mb-2 flex gap-3 w-full">
+                <div className="w-1/3">
+                  <Typography variant="h6">Department</Typography>
+                  <select
+                    className="w-full border border-gray-400 shadow-sm rounded-lg p-2"
+                    value={selectedDepartment}
+                    onChange={(e) => handleSelectDepartment(e.target.value)}
+                  >
+                    {departments.map((department) => (
+                      <option key={department._id} value={department.slug}>
+                        {department.name}
+                        {department.status !== "live"
+                          ? ` (${department.status})`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
             <div className="-mb-2 flex gap-3 w-full">
               <div className="w-1/3">
                 <Typography variant="h6">Add Category</Typography>
-                {categoriesLoading ? (
+                {categoriesLoading || waitingForDepartment ? (
                   <Typography>Loading categories...</Typography>
                 ) : (
                   <select

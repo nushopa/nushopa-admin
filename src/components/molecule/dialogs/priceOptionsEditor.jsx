@@ -22,6 +22,8 @@ export function cleanPriceOptions(rows) {
     const cost_price = parseFloat(r.cost_price);
     const price = parseFloat(r.price);
     const units = r.units === "" || r.units == null ? 1 : parseFloat(r.units);
+    const rawWeight = String(r.weight_kg ?? "").trim();
+    const weight_kg = rawWeight === "" ? null : parseFloat(rawWeight);
 
     if (!label) {
       return {
@@ -37,6 +39,12 @@ export function cleanPriceOptions(rows) {
     if ([cost_price, price, units].some((n) => isNaN(n)) || units <= 0) {
       return { options: [], error: `Enter valid numbers for "${label}".` };
     }
+    if (weight_kg !== null && (isNaN(weight_kg) || weight_kg < 0)) {
+      return {
+        options: [],
+        error: `"${label}": enter a valid weight in kg (or leave blank).`,
+      };
+    }
     if (price <= cost_price) {
       return {
         options: [],
@@ -50,6 +58,7 @@ export function cleanPriceOptions(rows) {
       cost_price,
       price,
       units,
+      ...(weight_kg !== null ? { weight_kg } : {}),
     });
   }
 
@@ -89,7 +98,7 @@ export function PriceOptionsEditor({ options, onChange }) {
           onClick={() =>
             onChange([
               ...options,
-              { label: "", cost_price: "", price: "", units: 1 },
+              { label: "", cost_price: "", price: "", units: 1, weight_kg: "" },
             ])
           }
         >
@@ -121,6 +130,12 @@ export function PriceOptionsEditor({ options, onChange }) {
             label="Stock units used"
             value={o.units}
             onChange={(e) => set(i, { units: e.target.value })}
+          />
+          <Input
+            type="number"
+            label="Weight kg"
+            value={o.weight_kg ?? ""}
+            onChange={(e) => set(i, { weight_kg: e.target.value })}
           />
           <Button
             size="sm"

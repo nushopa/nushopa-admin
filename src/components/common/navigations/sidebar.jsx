@@ -11,10 +11,10 @@ import {
   UserGroupIcon as RepsSolid,
   LifebuoyIcon as SupportSolid,
   PhotoIcon as AdvertsSolid,
-  Squares2X2Icon as CategoriesSolid,
   ListBulletIcon as IngredientsSolid,
   GiftIcon as ReferralsSolid,
   BookOpenIcon as StoriesSolid,
+  BuildingStorefrontIcon as DepartmentsSolid,
 } from "@heroicons/react/24/solid";
 import {
   PresentationChartBarIcon as DashboardOutline,
@@ -26,10 +26,10 @@ import {
   LifebuoyIcon as SupportOutline,
   PhotoIcon as AdvertsOutline,
   ArrowRightOnRectangleIcon,
-  Squares2X2Icon as CategoriesOutline,
   ListBulletIcon as IngredientsOutline,
   GiftIcon as ReferralsOutline,
   BookOpenIcon as StoriesOutline,
+  BuildingStorefrontIcon as DepartmentsOutline,
 } from "@heroicons/react/24/outline";
 import { adminApi, useLogoutAdminMutation } from "../../../services/api";
 import { clearUser } from "../../../redux/user";
@@ -103,10 +103,10 @@ const menuItems = [
     activeIcon: SupportSolid,
   },
   {
-    label: "Categories",
-    path: "/categories",
-    icon: CategoriesOutline,
-    activeIcon: CategoriesSolid,
+    label: "Departments & Categories",
+    path: "/departments",
+    icon: DepartmentsOutline,
+    activeIcon: DepartmentsSolid,
   },
   {
     label: "Ingredients",

@@ -1,13 +1,13 @@
-import { CategoryManager } from "../components/molecule/categories/categoryManager";
+import { DepartmentManager } from "../components/molecule/departments/departmentManager";
 import DefaultLayout from "../layouts/defaultLayout";
 
-export default function Categories() {
+export default function Departments() {
   return (
     <DefaultLayout>
       <div className="text-[#212323] pl-4 md:pl-10 pt-6 text-xl font-medium font-workSans my-2">
-        Categories
+        Departments & Categories
       </div>
-      <CategoryManager />
+      <DepartmentManager />
     </DefaultLayout>
   );
 }
