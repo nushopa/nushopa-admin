@@ -1,10 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  Bars3Icon,
+} from "@heroicons/react/24/outline";
 import { toast } from "react-toastify";
 import {
   useGetAdminCategoriesQuery,
   useAddCategoryMutation,
   useUpdateCategoryMutation,
   useDeleteCategoryMutation,
+  useReorderCategoriesMutation,
 } from "../../../services/api";
 
 // Sub-categories are edited as text, one per line:
@@ -130,12 +136,78 @@ export function CategoryManager({ department }) {
   const [addCategory, { isLoading: adding }] = useAddCategoryMutation();
   const [updateCategory] = useUpdateCategoryMutation();
   const [deleteCategory] = useDeleteCategoryMutation();
+  const [reorderCategories] = useReorderCategoriesMutation();
 
   const [newName, setNewName] = useState("");
   const [editing, setEditing] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [draggedId, setDraggedId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+  const [reordering, setReordering] = useState(false);
 
-  const categories = data?.agriculturalCategories ?? [];
+  useEffect(() => {
+    setCategories(data?.agriculturalCategories ?? []);
+  }, [data]);
+
+  const saveOrder = async (next) => {
+    const previous = categories;
+    setCategories(next);
+    setReordering(true);
+    try {
+      await reorderCategories({
+        ...(departmentSlug ? { department: departmentSlug } : {}),
+        ids: next.map((category) => category._id),
+      }).unwrap();
+      toast.success("Category order saved");
+    } catch (error) {
+      setCategories(previous);
+      toast.error(errorMessage(error, "Could not save the category order"));
+    } finally {
+      setReordering(false);
+    }
+  };
+
+  const moveCategory = (from, to) => {
+    if (from === to || to < 0 || to >= categories.length || reordering) return;
+    const next = [...categories];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    saveOrder(next);
+  };
+
+  const clearDrag = () => {
+    setDraggedId(null);
+    setDragOverId(null);
+  };
+
+  const handleDragStart = (event, id) => {
+    if (reordering) {
+      event.preventDefault();
+      return;
+    }
+    setDraggedId(id);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", id);
+  };
+
+  const handleDragOver = (event, id) => {
+    if (!draggedId || draggedId === id || reordering) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (dragOverId !== id) setDragOverId(id);
+  };
+
+  const handleDrop = (event, id) => {
+    event.preventDefault();
+    const sourceId = draggedId || event.dataTransfer.getData("text/plain");
+    clearDrag();
+    if (!sourceId || sourceId === id || reordering) return;
+    const from = categories.findIndex((category) => category._id === sourceId);
+    const to = categories.findIndex((category) => category._id === id);
+    if (from === -1 || to === -1) return;
+    moveCategory(from, to);
+  };
 
   const handleAdd = async (event) => {
     event.preventDefault();
@@ -200,7 +272,8 @@ export function CategoryManager({ department }) {
           <>These are the categories customers see in the shop. </>
         )}
         Switch a category off to hide it without deleting it; hidden categories
-        can’t be picked for new products.
+        can’t be picked for new products. Drag the handle or use the arrows to
+        set the order customers see.
       </p>
 
       <form onSubmit={handleAdd} className="mt-5 flex max-w-xl gap-3">
@@ -220,6 +293,15 @@ export function CategoryManager({ department }) {
         </button>
       </form>
 
+      {categories.length > 1 && (
+        <div className="mt-4 flex items-center gap-3 text-xs text-gray-500">
+          <p>Changes are saved automatically when you reorder.</p>
+          {reordering && (
+            <span className="font-medium text-mainGreen">Saving order…</span>
+          )}
+        </div>
+      )}
+
       <div className="mt-6 overflow-hidden rounded-xl border border-gray-200 bg-white">
         {isLoading ? (
           <p className="p-6 text-sm text-gray-500">Loading categories…</p>
@@ -236,16 +318,42 @@ export function CategoryManager({ department }) {
           </p>
         ) : (
           <ul className="divide-y divide-gray-200">
-            {categories.map((category) => {
+            {categories.map((category, index) => {
               const subCount = category.subcategories.length;
               const busy = busyId === category._id;
+              const locked = busy || reordering;
+              const isDragged = draggedId === category._id;
+              const isDropTarget = dragOverId === category._id && !isDragged;
               return (
                 <li
                   key={category._id}
-                  className={`flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 ${
+                  onDragOver={(event) => handleDragOver(event, category._id)}
+                  onDrop={(event) => handleDrop(event, category._id)}
+                  className={`flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 transition-colors ${
                     busy ? "opacity-60" : ""
+                  } ${isDragged ? "bg-mainGreen/10 opacity-60" : ""} ${
+                    isDropTarget
+                      ? "bg-mainGreen/5 ring-2 ring-inset ring-mainGreen"
+                      : ""
                   }`}
                 >
+                  <span
+                    draggable={!locked}
+                    onDragStart={(event) =>
+                      handleDragStart(event, category._id)
+                    }
+                    onDragEnd={clearDrag}
+                    title="Drag to reorder"
+                    aria-hidden="true"
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 ${
+                      locked
+                        ? "cursor-not-allowed opacity-40"
+                        : "cursor-grab hover:bg-gray-100 hover:text-gray-700 active:cursor-grabbing"
+                    }`}
+                  >
+                    <Bars3Icon className="h-5 w-5" />
+                  </span>
+
                   <div className="min-w-[10rem] flex-1">
                     <p
                       className={`font-medium ${
@@ -259,11 +367,34 @@ export function CategoryManager({ department }) {
                     </p>
                   </div>
 
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moveCategory(index, index - 1)}
+                      disabled={locked || index === 0}
+                      aria-label={`Move ${category.category} up`}
+                      title="Move up"
+                      className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <ArrowUpIcon className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveCategory(index, index + 1)}
+                      disabled={locked || index === categories.length - 1}
+                      aria-label={`Move ${category.category} down`}
+                      title="Move down"
+                      className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <ArrowDownIcon className="h-4 w-4" />
+                    </button>
+                  </div>
+
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
                     <input
                       type="checkbox"
                       checked={category.isActive}
-                      disabled={busy}
+                      disabled={locked}
                       onChange={() => toggleVisible(category)}
                       className="h-4 w-4 accent-mainGreen"
                     />
@@ -273,14 +404,14 @@ export function CategoryManager({ department }) {
                   <div className="flex gap-2">
                     <button
                       onClick={() => setEditing(category)}
-                      disabled={busy}
+                      disabled={locked}
                       className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                     >
                       Edit
                     </button>
                     <button
                       onClick={() => handleDelete(category)}
-                      disabled={busy}
+                      disabled={locked}
                       className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
                     >
                       Delete

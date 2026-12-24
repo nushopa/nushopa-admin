@@ -199,6 +199,14 @@ export const adminApi = createApi({
       query: (id) => ({ url: `category/delete/${id}`, method: "DELETE" }),
       invalidatesTags: ["Category"],
     }),
+    reorderCategories: builder.mutation({
+      query: ({ department, ids }) => ({
+        url: "category/reorder",
+        method: "PUT",
+        body: { ...(department ? { department } : {}), ids },
+      }),
+      invalidatesTags: ["Category"],
+    }),
 
     // ---------- Departments ----------
     getDepartments: builder.query({
@@ -761,6 +769,7 @@ export const {
   useAddCategoryMutation,
   useUpdateCategoryMutation,
   useDeleteCategoryMutation,
+  useReorderCategoriesMutation,
   useGetDepartmentsQuery,
   useAddDepartmentMutation,
   useUpdateDepartmentMutation,
