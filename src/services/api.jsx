@@ -32,6 +32,8 @@ const retryingBaseQuery = retry(
 // A 401 from these means wrong credentials, not "session ended".
 const AUTH_FLOW_ENDPOINTS = new Set([
   "loginAdmin",
+  "requestPhoneOtp",
+  "verifyPhoneOtp",
   "createAdmin",
   "verifyRegistrationOTP",
   "resendRegistrationOTP",
@@ -96,6 +98,20 @@ export const adminApi = createApi({
     loginAdmin: builder.mutation({
       query: (data) => ({ url: "login", method: "POST", body: data }),
       invalidatesTags: ["Admin"],
+    }),
+    requestPhoneOtp: builder.mutation({
+      query: (data) => ({
+        url: "auth/phone-login/request-otp",
+        method: "POST",
+        body: data,
+      }),
+    }),
+    verifyPhoneOtp: builder.mutation({
+      query: (data) => ({
+        url: "auth/phone-login/verify-otp",
+        method: "POST",
+        body: data,
+      }),
     }),
     createAdmin: builder.mutation({
       query: (data) => ({ url: "create", method: "POST", body: data }),
@@ -755,6 +771,8 @@ export const adminApi = createApi({
 
 export const {
   useLoginAdminMutation,
+  useRequestPhoneOtpMutation,
+  useVerifyPhoneOtpMutation,
   useCreateAdminMutation,
   useVerifyRegistrationOTPMutation,
   useResendRegistrationOTPMutation,

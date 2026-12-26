@@ -10,10 +10,12 @@ import { toast } from "react-toastify";
 import Auth from "./component/Auths";
 
 const ADMIN_ROLE = 5000;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const UserSignIn = () => {
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [passwordError, setPasswordError] = useState("");
+
   const [loginUser, { isLoading }] = useLoginAdminMutation();
   const [logoutUser] = useLogoutAdminMutation();
   const navigate = useNavigate();
@@ -30,28 +32,8 @@ const UserSignIn = () => {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (passwordError || isLoading) {
-      toast.error("Form has validation errors or is loading");
-      return;
-    }
-
-    // The backend sets the httpOnly access cookie on success and returns
-    // only `{ user }` for web. Nothing is stored in JS-accessible storage.
-    const res = await loginUser({
-      email: formData.email,
-      password: formData.password,
-      role: ADMIN_ROLE,
-    });
-
-    if (res.error) {
-      toast.error(res.error?.data?.message || "Invalid Email or password");
-      return;
-    }
-
-    const user = res.data?.user;
-    if (Number(user?.role) !== ADMIN_ROLE) {
+  const finishLogin = async (user) => {
+    if (!user || Number(user?.role) !== ADMIN_ROLE) {
       // The server already issued a cookie for this non-admin account; clear it.
       await logoutUser();
       toast.error("Invalid Email or password");
@@ -66,6 +48,35 @@ const UserSignIn = () => {
         ? from
         : "/";
     navigate(target, { replace: true });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (passwordError || isLoading) {
+      toast.error("Form has validation errors or is loading");
+      return;
+    }
+
+    const email = formData.email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(email)) {
+      toast.error("Enter a valid email address");
+      return;
+    }
+
+    // The backend sets the httpOnly access cookie on success and returns
+    // only `{ user }` for web. Nothing is stored in JS-accessible storage.
+    const res = await loginUser({
+      email,
+      password: formData.password,
+      role: ADMIN_ROLE,
+    });
+
+    if (res.error) {
+      toast.error(res.error?.data?.message || "Invalid Email or password");
+      return;
+    }
+
+    await finishLogin(res.data?.user);
   };
 
   return (
@@ -120,6 +131,7 @@ const UserSignIn = () => {
             )}
           </div>
         </div>
+
         <button
           type="submit"
           className="bg-mainGreen w-full text-center text-white py-3 px-5 rounded-md hover:bg-green-600 mt-4 disabled:opacity-50"
