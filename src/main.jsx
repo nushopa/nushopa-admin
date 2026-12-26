@@ -11,6 +11,8 @@ import CookieGate from "./components/cookies/CookieGate.jsx";
 import SessionLoader from "./components/cookies/SessionLoader.jsx";
 import { initializeAnalytics } from "./lib/analytics";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
+import { installErrorReporter } from "./lib/errorReporter.js";
+installErrorReporter();
 initializeAnalytics();
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

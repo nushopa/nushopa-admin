@@ -15,6 +15,8 @@ import {
   GiftIcon as ReferralsSolid,
   BookOpenIcon as StoriesSolid,
   BuildingStorefrontIcon as DepartmentsSolid,
+  ChartBarIcon as AnalyticsSolid,
+  BugAntIcon as AppSupportSolid,
 } from "@heroicons/react/24/solid";
 import {
   PresentationChartBarIcon as DashboardOutline,
@@ -30,6 +32,8 @@ import {
   GiftIcon as ReferralsOutline,
   BookOpenIcon as StoriesOutline,
   BuildingStorefrontIcon as DepartmentsOutline,
+  ChartBarIcon as AnalyticsOutline,
+  BugAntIcon as AppSupportOutline,
 } from "@heroicons/react/24/outline";
 import { adminApi, useLogoutAdminMutation } from "../../../services/api";
 import { clearUser } from "../../../redux/user";
@@ -46,6 +50,12 @@ const menuItems = [
     path: "/",
     icon: DashboardOutline,
     activeIcon: DashboardSolid,
+  },
+  {
+    label: "Analytics",
+    path: "/analytics",
+    icon: AnalyticsOutline,
+    activeIcon: AnalyticsSolid,
   },
   {
     label: "Products",
@@ -96,6 +106,12 @@ const menuItems = [
     activeIcon: RepsSolid,
   },
   { label: "Driver", path: "/driver", image: DRIVER_ICON },
+  {
+    label: "App Support",
+    path: "/app-support",
+    icon: AppSupportOutline,
+    activeIcon: AppSupportSolid,
+  },
   {
     label: "Support",
     path: "/support-message",

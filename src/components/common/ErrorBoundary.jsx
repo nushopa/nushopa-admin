@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { reportErrorBoundary } from "../../lib/errorReporter.js";
 
 export default class ErrorBoundary extends Component {
   state = { error: null, info: null };
@@ -10,6 +11,7 @@ export default class ErrorBoundary extends Component {
   componentDidCatch(error, info) {
     this.setState({ info });
     console.error("[ErrorBoundary]", error, info?.componentStack);
+    reportErrorBoundary(error, info);
   }
 
   render() {

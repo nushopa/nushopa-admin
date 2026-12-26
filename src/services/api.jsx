@@ -87,6 +87,8 @@ export const adminApi = createApi({
     "Story",
     "Category",
     "Department",
+    "Analytics",
+    "ErrorLog",
   ],
   baseQuery,
   endpoints: (builder) => ({
@@ -687,6 +689,67 @@ export const adminApi = createApi({
       query: (id) => ({ url: `adverts/${id}`, method: "DELETE" }),
       invalidatesTags: ["Advert"],
     }),
+
+    // ---------- Mobile analytics / abandonment reminders ----------
+    getAnalyticsOverview: builder.query({
+      query: (days = 30) => `analytics/overview?days=${days}`,
+      providesTags: ["Analytics"],
+    }),
+    getAbandonmentList: builder.query({
+      query: ({ days = 30, stage = "all", q = "", limit = 100 } = {}) => {
+        const params = new URLSearchParams({
+          days: String(days),
+          stage,
+          limit: String(limit),
+        });
+        if (q.trim()) params.set("q", q.trim());
+        return `analytics/abandonment?${params.toString()}`;
+      },
+      providesTags: ["Analytics"],
+    }),
+    sendAbandonmentReminders: builder.mutation({
+      query: (body) => ({
+        url: "analytics/reminders",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Analytics", "Notification"],
+    }),
+
+    // ---------- App Support error logs ----------
+    getErrorLogs: builder.query({
+      query: ({
+        days = 7,
+        source = "all",
+        level = "all",
+        status = "open",
+        q = "",
+        limit = 100,
+      } = {}) => {
+        const params = new URLSearchParams({
+          days: String(days),
+          status,
+          limit: String(limit),
+        });
+        if (source !== "all") params.set("source", source);
+        if (level !== "all") params.set("level", level);
+        if (q.trim()) params.set("q", q.trim());
+        return `support/errors?${params.toString()}`;
+      },
+      providesTags: ["ErrorLog"],
+    }),
+    updateErrorLog: builder.mutation({
+      query: ({ id, resolved }) => ({
+        url: `support/errors/${id}`,
+        method: "PATCH",
+        body: { resolved },
+      }),
+      invalidatesTags: ["ErrorLog"],
+    }),
+    deleteErrorLog: builder.mutation({
+      query: (id) => ({ url: `support/errors/${id}`, method: "DELETE" }),
+      invalidatesTags: ["ErrorLog"],
+    }),
   }),
 });
 
@@ -790,4 +853,10 @@ export const {
   useGetDepartmentsQuery,
   useAddDepartmentMutation,
   useUpdateDepartmentMutation,
+  useGetAnalyticsOverviewQuery,
+  useGetAbandonmentListQuery,
+  useSendAbandonmentRemindersMutation,
+  useGetErrorLogsQuery,
+  useUpdateErrorLogMutation,
+  useDeleteErrorLogMutation,
 } = adminApi;
