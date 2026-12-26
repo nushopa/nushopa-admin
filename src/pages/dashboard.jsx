@@ -35,6 +35,7 @@ import { CardDetails } from "../data/cardDetails";
 import useDeleteHandler from "../lib/hook/useDeleteHandler";
 // import NotificationItem from "../components/notification/NotificationItem";
 import { StoreStatusCard } from "../components/molecule/store/StoreStatusCard";
+import { AppUpdateCard } from "../components/molecule/store/AppUpdateCard";
 
 const EMPTY = [];
 
@@ -149,6 +150,7 @@ export default function Dashboard() {
       />
       <div className="px-3 pt-6 font-medium my-2">
         <StoreStatusCard />
+        <AppUpdateCard />
         <CardDetails
           totalRevenue={totalRevenue}
           totalCustomer={totalCustomer}

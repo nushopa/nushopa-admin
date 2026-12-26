@@ -81,6 +81,7 @@ export const adminApi = createApi({
     "DeliveryProvider",
     "Contact",
     "Store",
+    "AppUpdate",
     "Ingredient",
     "Referral",
     "Story",
@@ -650,6 +651,20 @@ export const adminApi = createApi({
       invalidatesTags: ["Store"],
     }),
 
+    // ---------- Mobile app update policy ----------
+    getAppUpdatePolicy: builder.query({
+      query: () => "app/update-policy",
+      providesTags: ["AppUpdate"],
+    }),
+    updateAppUpdatePolicy: builder.mutation({
+      query: (data) => ({
+        url: "app/update-policy",
+        method: "PATCH",
+        body: data,
+      }),
+      invalidatesTags: ["AppUpdate"],
+    }),
+
     // ---------- Adverts ----------
     // type: "normal" | "promotion" | undefined (all)
     getAdverts: builder.query({
@@ -761,6 +776,8 @@ export const {
   useRemoveIngredientItemMutation,
   useGetStoreStatusQuery,
   useUpdateStoreStatusMutation,
+  useGetAppUpdatePolicyQuery,
+  useUpdateAppUpdatePolicyMutation,
   useGetAdvertsQuery,
   useUploadAdvertMutation,
   useEditAdvertMutation,
